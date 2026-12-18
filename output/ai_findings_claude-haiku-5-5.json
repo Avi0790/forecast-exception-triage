@@ -1,0 +1,113 @@
+{
+  "findings": [
+    {
+      "sku": "DB-090-NEW",
+      "issue_type": "new_item_volatility",
+      "headline": "New deck box is under-forecast; the flat baseline sits below actual demand",
+      "evidence": "This is a new item with 10 weeks of history. The forecast is flat every week, while actual sales run above it most weeks (total actual 2639 vs total forecast 1800, bias -31.8). Early weekly volatility is normal for a launch, but the gap is persistent enough to act on. WAPE is 47.5.",
+      "cited_numbers": [
+        {"metric": "wape_pct", "value": 47.5},
+        {"metric": "bias_pct", "value": -31.8},
+        {"metric": "tracking_signal", "value": 8.7},
+        {"metric": "total_forecast_units", "value": 1800},
+        {"metric": "total_actual_units", "value": 2639},
+        {"metric": "weeks_of_history", "value": 10}
+      ],
+      "recommended_action": "Raise the go-forward baseline toward the recent run-rate, and re-check after the next month of sales as the launch settles. Do not chase single low weeks.",
+      "suggested_forecast_change_pct": 45,
+      "confidence": "medium"
+    },
+    {
+      "sku": "DB-150-GR",
+      "issue_type": "promo_missed",
+      "headline": "October promo weeks were missing from the forecast; baseline is fine",
+      "evidence": "Three promo-flagged October weeks ran far above forecast, and they drive most of the bias and the tracking signal. Outside the promo weeks, the forecast tracks actuals closely. WAPE is 27.1.",
+      "cited_numbers": [
+        {"metric": "promo_weeks", "value": 3},
+        {"metric": "wape_pct", "value": 27.1},
+        {"metric": "bias_pct", "value": -20.0},
+        {"metric": "tracking_signal", "value": 9.6}
+      ],
+      "recommended_action": "Load the October promo lift into the promo calendar so the next event is forecast, and leave the go-forward baseline unchanged.",
+      "suggested_forecast_change_pct": null,
+      "confidence": "high"
+    },
+    {
+      "sku": "PF-CH-01",
+      "issue_type": "over_forecast",
+      "headline": "Lounge chair is over-forecast as demand declines; the baseline should come down",
+      "evidence": "The forecast is above actuals in every week and has not followed the steady decline in sales. Total forecast is well above total actual (bias 60.9, tracking signal -13.0). On-hand is still high relative to weekly sales.",
+      "cited_numbers": [
+        {"metric": "wape_pct", "value": 60.9},
+        {"metric": "bias_pct", "value": 60.9},
+        {"metric": "tracking_signal", "value": -13.0},
+        {"metric": "total_forecast_units", "value": 1628},
+        {"metric": "total_actual_units", "value": 1012}
+      ],
+      "recommended_action": "Cut the go-forward baseline to the current run-rate, confirm with the product team whether this is a lifecycle phase-down, and hold new replenishment buys until on-hand comes down.",
+      "suggested_forecast_change_pct": -30,
+      "confidence": "medium"
+    },
+    {
+      "sku": "PL-RB-01",
+      "issue_type": "promo_missed",
+      "headline": "Garden bed promo weeks were missed; baseline is roughly on track",
+      "evidence": "Three October promo weeks ran well above forecast and account for most of the bias and the tracking signal. Weeks after the promo track the forecast closely. WAPE is 25.0.",
+      "cited_numbers": [
+        {"metric": "promo_weeks", "value": 3},
+        {"metric": "bias_pct", "value": -22.9},
+        {"metric": "wape_pct", "value": 25.0},
+        {"metric": "tracking_signal", "value": 11.9}
+      ],
+      "recommended_action": "Add the October promo lift to the event calendar so the next promo is forecast, and keep the baseline unchanged.",
+      "suggested_forecast_change_pct": null,
+      "confidence": "high"
+    },
+    {
+      "sku": "SH-0806-GR",
+      "issue_type": "stockout",
+      "headline": "Shed miss is a stockout, not weak demand; fix supply before touching the forecast",
+      "evidence": "On-hand hit zero and sales fell to near zero for five consecutive weeks. The forecast kept expecting demand, so the bias is inflated by lost sales (bias 45.6, tracking signal -12.2). After replenishment, sales returned to forecast level, so underlying demand is not the problem.",
+      "cited_numbers": [
+        {"metric": "stockout_weeks", "value": 5},
+        {"metric": "bias_pct", "value": 45.6},
+        {"metric": "wape_pct", "value": 48.5},
+        {"metric": "tracking_signal", "value": -12.2}
+      ],
+      "recommended_action": "Confirm the replenishment that restored stock and set a safety stock or reorder check so this does not repeat. Exclude the stockout weeks from baseline history so lost sales do not pull the forecast down.",
+      "suggested_forecast_change_pct": null,
+      "confidence": "high"
+    },
+    {
+      "sku": "TS-OR-03",
+      "issue_type": "under_forecast",
+      "headline": "Small parts organizer is persistently under-forecast; demand runs well above baseline",
+      "evidence": "Actual sales are above forecast in every week, with no promos or stockouts, so the miss is structural rather than event-driven (total actual 6147 vs total forecast 4081, bias -33.6, tracking signal 13.0). The WAPE of 33.6 comes from this steady gap rather than week-to-week noise.",
+      "cited_numbers": [
+        {"metric": "total_actual_units", "value": 6147},
+        {"metric": "total_forecast_units", "value": 4081},
+        {"metric": "bias_pct", "value": -33.6},
+        {"metric": "tracking_signal", "value": 13.0},
+        {"metric": "wape_pct", "value": 33.6}
+      ],
+      "recommended_action": "Raise the go-forward baseline to the recent run-rate. Before the change, confirm with the buyer that the demand is real and not a one-time channel push.",
+      "suggested_forecast_change_pct": 50,
+      "confidence": "high"
+    },
+    {
+      "sku": "TS-SH-05",
+      "issue_type": "noise_no_action",
+      "headline": "Garage cabinet: tracking signal flag only; the forecast error is within noise",
+      "evidence": "The error is small: WAPE is 8.1 and bias is -7.4. There are no stockouts or promos. The tracking signal flag reflects a mild, consistent under-forecast that is too small to justify a baseline change yet.",
+      "cited_numbers": [
+        {"metric": "wape_pct", "value": 8.1},
+        {"metric": "bias_pct", "value": -7.4},
+        {"metric": "tracking_signal", "value": 11.9}
+      ],
+      "recommended_action": "No baseline change this cycle. Keep watching the tracking signal and revisit if the gap grows into a material bias.",
+      "suggested_forecast_change_pct": null,
+      "confidence": "medium"
+    }
+  ],
+  "sop_summary": "Two garden and deck promo misses (DB-150-GR and PL-RB-01) need promo calendar fixes rather than baseline changes, and the SH-0806-GR miss is a stockout that needs supply action first. TS-OR-03 is structurally under-forecast and needs a large baseline increase, while PF-CH-01 needs a decline correction and DB-090-NEW needs a launch-period baseline raise. TS-SH-05 is within noise and needs no action."
+}

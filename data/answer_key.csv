@@ -1,0 +1,8 @@
+sku,planted_issue
+PF-CH-01,over_forecast
+TS-OR-03,under_forecast
+DB-150-GR,promo_missed
+SH-0806-GR,stockout
+DB-090-NEW,new_item_volatility
+TS-WB-02,over_forecast
+PL-RB-01,promo_missed
