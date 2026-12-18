@@ -79,3 +79,10 @@ def test_cache_is_rejected_when_data_changes(tmp_path, monkeypatch):
     t.load_cache("m", t.prompt_fingerprint("prompt v1", "m"))
     with pytest.raises(SystemExit, match="different data"):
         t.load_cache("m", t.prompt_fingerprint("prompt v2", "m"))
+
+
+def test_uploaded_data_without_prices_or_answer_key():
+    df = frame([(w, "A", 10, 30, 30, 0) for w in weeks()])
+    m, review, key, warnings = t.run_pipeline_frames(df)
+    assert key is None and any("sku_master" in w for w in warnings)
+    assert m.loc[0, "flagged"] and m.loc[0, "priority"] == "Unpriced"

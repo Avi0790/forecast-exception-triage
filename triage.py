@@ -232,6 +232,12 @@ def flag_exceptions(m: pd.DataFrame) -> pd.DataFrame:
 
 def run_pipeline(data_dir: Path = DATA):
     df, master, answer_key = load_data(data_dir)
+    return run_pipeline_frames(df, master, answer_key)
+
+
+def run_pipeline_frames(df: pd.DataFrame, master: Optional[pd.DataFrame] = None,
+                        answer_key: Optional[pd.DataFrame] = None):
+    """Same as run_pipeline, for data already in memory (for example an uploaded CSV)."""
     warnings = check_input(df, master)
     m, review = compute_metrics(df, master)
     m = flag_exceptions(m)
@@ -289,11 +295,13 @@ def prompt_fingerprint(prompt: str, model: str) -> str:
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
 
-def ask_claude(prompt: str, model: str) -> tuple[TriageResult, dict]:
+def ask_claude(prompt: str, model: str, api_key: Optional[str] = None) -> tuple[TriageResult, dict]:
     import time
     import anthropic
 
-    client = anthropic.Anthropic()  # uses ANTHROPIC_API_KEY or `ant auth login`
+    # A key typed into the dashboard is used for this call only and never saved.
+    # Otherwise the client reads ANTHROPIC_API_KEY or the `ant auth login` profile.
+    client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
     started = time.time()
     response = client.messages.parse(
         model=model,
@@ -313,6 +321,8 @@ def ask_claude(prompt: str, model: str) -> tuple[TriageResult, dict]:
         "input_tokens": u.input_tokens,
         "output_tokens": u.output_tokens,
         "cost_usd": round((u.input_tokens * pin + u.output_tokens * pout) / 1e6, 4),
+        "source": "api",
+        "measured_at": time.strftime("%Y-%m-%d %H:%M"),
     }
     return response.parsed_output, run
 
@@ -466,7 +476,7 @@ def _usd(x):
     return "n/a" if pd.isna(x) else f"${x:,.0f}"
 
 
-def write_html(m, review, result, checks, model, path: Path) -> None:
+def write_html(m, review, result, checks, model, path: Optional[Path] = None) -> str:
     e = html.escape
     flagged = m[m.flagged]
     tot_a, tot_f = m.total_actual_units.sum(), m.total_forecast_units.sum()
@@ -537,8 +547,7 @@ def write_html(m, review, result, checks, model, path: Path) -> None:
 
     summary = (f'<section class="summary"><h2>S&amp;OP summary ({e(model)})</h2><p>{e(result.sop_summary)}</p></section>'
                if result else "")
-    OUT.mkdir(exist_ok=True)
-    path.write_text(f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+    page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>Forecast Exception Triage</title><style>
 body{{font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;margin:0;background:#f5f7fa;color:#1c2128}}
 main{{max-width:1100px;margin:auto;padding:28px}} h1{{margin:0 0 4px;color:#1b365d}} .muted{{color:#5b6573;font-size:13px}}
@@ -562,7 +571,11 @@ table{{border-collapse:collapse;width:100%;font-size:13px}} td,th{{padding:6px 8
 {''.join(cards)}
 {check_html}
 <section><h2>All SKUs</h2><table><tr><th>SKU</th><th>Description</th><th>Forecast</th><th>Actual</th><th>WAPE</th><th>Adj. WAPE</th><th>Bias</th><th>TS</th><th>Sim. exposure</th></tr>{table_rows}</table></section>
-</main></body></html>""", encoding="utf-8")
+</main></body></html>"""
+    if path:
+        OUT.mkdir(exist_ok=True)
+        path.write_text(page, encoding="utf-8")
+    return page
 
 
 # ---------------------------------------------------------------- main
