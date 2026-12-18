@@ -111,14 +111,72 @@ def load_data(data_dir: Path = DATA):
     return df, master, answer_key
 
 
+MASTER_COLUMNS = ["sku", "unit_price_usd", "unit_cost_usd"]
+
+
+def read_csv_upload(file, label: str = "file") -> pd.DataFrame:
+    """Read an uploaded CSV, turning parser errors into a plain DataError message."""
+    try:
+        df = pd.read_csv(file)
+    except pd.errors.EmptyDataError:
+        raise DataError(f"The {label} is empty. Upload a CSV with a header row and at least one data row.") from None
+    except (pd.errors.ParserError, UnicodeDecodeError) as err:
+        raise DataError(f"The {label} could not be read as a CSV ({type(err).__name__}). "
+                        "Save it as comma-separated UTF-8 and try again.") from None
+    if df.empty:
+        raise DataError(f"The {label} has a header row but no data rows.")
+    return df
+
+
+def dataset_id(df: pd.DataFrame, master: Optional[pd.DataFrame] = None) -> str:
+    """Short content hash of the input data, so saved decisions stay tied to the dataset they were made on."""
+    h = hashlib.sha256()
+    for frame in (df, master):
+        if frame is not None:
+            canon = frame.reindex(sorted(frame.columns), axis=1)
+            canon = canon.sort_values(list(canon.columns)).reset_index(drop=True)
+            h.update(canon.to_csv(index=False).encode())
+        h.update(b"|")
+    return h.hexdigest()[:12]
+
+
+DECISION_COLUMNS = ["timestamp", "dataset_id", "sku", "model", "ai_issue", "ai_change_pct", "decision",
+                    "final_change_pct", "notes", "data_fingerprint"]
+
+
+def read_decisions(path: Path) -> pd.DataFrame:
+    if not path.exists():
+        return pd.DataFrame(columns=DECISION_COLUMNS)
+    log = pd.read_csv(path, dtype={"dataset_id": str})
+    return log.reindex(columns=DECISION_COLUMNS)  # older logs without dataset_id get a blank one
+
+
+def append_decision(path: Path, row: dict) -> None:
+    log = read_decisions(path)
+    log = pd.concat([log, pd.DataFrame([row]).reindex(columns=DECISION_COLUMNS)], ignore_index=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    log.to_csv(path, index=False)
+
+
+def last_decision(log: pd.DataFrame, sku: str, data_id: str) -> Optional[pd.Series]:
+    """Latest decision for this SKU on this exact dataset; decisions from other datasets are ignored."""
+    hits = log[(log.sku == sku) & (log.dataset_id == data_id)]
+    return None if hits.empty else hits.iloc[-1]
+
+
 def check_input(df: pd.DataFrame, master: Optional[pd.DataFrame]) -> list[str]:
     """Raise DataError on problems that would make the numbers wrong; return softer warnings."""
     missing_cols = [c for c in REQUIRED_COLUMNS if c not in df.columns]
     if missing_cols:
         raise DataError(f"Missing columns: {', '.join(missing_cols)}")
+    if df.empty:
+        raise DataError("The file has no data rows.")
     blanks = df[REQUIRED_COLUMNS].isna().sum()
     if blanks.any():
         raise DataError("Blank values in: " + ", ".join(f"{c} ({n})" for c, n in blanks.items() if n))
+    bad_num = [c for c in UNIT_COLUMNS + ["promo_flag"] if c in df.columns and not pd.api.types.is_numeric_dtype(df[c])]
+    if bad_num:
+        raise DataError("Non-numeric values in: " + ", ".join(bad_num))
     dupes = df.duplicated(["sku", "week_ending"], keep=False)
     if dupes.any():
         examples = df.loc[dupes, ["sku", "week_ending"]].drop_duplicates().head(3).values.tolist()
@@ -127,6 +185,10 @@ def check_input(df: pd.DataFrame, master: Optional[pd.DataFrame]) -> list[str]:
     if negative.any():
         raise DataError(f"{int(negative.sum())} rows have negative units")
     warnings = []
+    if master is not None:
+        missing_m = [c for c in MASTER_COLUMNS if c not in master.columns]
+        if missing_m:
+            raise DataError(f"Price and cost file is missing columns: {', '.join(missing_m)}")
     if master is None:
         warnings.append("No sku_master.csv: dollar exposure is skipped.")
     else:

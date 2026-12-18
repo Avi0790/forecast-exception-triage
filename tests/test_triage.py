@@ -86,3 +86,46 @@ def test_uploaded_data_without_prices_or_answer_key():
     m, review, key, warnings = t.run_pipeline_frames(df)
     assert key is None and any("sku_master" in w for w in warnings)
     assert m.loc[0, "flagged"] and m.loc[0, "priority"] == "Unpriced"
+
+
+@pytest.mark.parametrize("content, msg", [
+    (b"", "is empty"),
+    (b"\n\n", "is empty"),
+    (b"week_ending,sku,description,category,forecast_units,actual_units,on_hand_units,promo_flag\n", "no data rows"),
+])
+def test_empty_upload_gives_plain_message(content, msg):
+    import io
+    with pytest.raises(t.DataError, match=msg):
+        t.read_csv_upload(io.BytesIO(content), "sales file")
+
+
+def test_bad_values_and_bad_price_file_are_rejected():
+    df = frame([(w, "A", 10, 10, 5, 0) for w in weeks()])
+    bad = df.astype({"actual_units": object})
+    bad.loc[0, "actual_units"] = "ten"
+    with pytest.raises(t.DataError, match="Non-numeric"):
+        t.check_input(bad, None)
+    with pytest.raises(t.DataError, match="missing columns"):
+        t.check_input(df, pd.DataFrame({"sku": ["A"], "price": [1]}))
+
+
+def test_planner_decisions_are_kept_per_dataset(tmp_path):
+    a = frame([(w, "A", 10, 10, 5, 0) for w in weeks()])
+    b = a.assign(actual_units=12)
+    id_a, id_b = t.dataset_id(a), t.dataset_id(b)
+    assert id_a != id_b
+    assert t.dataset_id(a.sample(frac=1, random_state=1)) == id_a  # row order doesn't matter
+    log_path = tmp_path / "decisions.csv"
+    t.append_decision(log_path, {"timestamp": "2026-12-18 09:00", "dataset_id": id_a, "sku": "A", "decision": "Reject"})
+    log = t.read_decisions(log_path)
+    assert t.last_decision(log, "A", id_a).decision == "Reject"
+    assert t.last_decision(log, "A", id_b) is None  # same SKU, different upload: no carry-over
+
+
+def test_old_decision_log_without_dataset_id_is_ignored(tmp_path):
+    log_path = tmp_path / "decisions.csv"
+    log_path.write_text("timestamp,sku,decision\n2026-12-17 10:00,A,Approve\n")
+    t.append_decision(log_path, {"timestamp": "2026-12-18 09:00", "dataset_id": "abc", "sku": "A", "decision": "Modify"})
+    log = t.read_decisions(log_path)
+    assert len(log) == 2 and t.last_decision(log, "A", "abc").decision == "Modify"
+    assert t.last_decision(log, "A", "zzz") is None

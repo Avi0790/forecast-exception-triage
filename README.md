@@ -16,7 +16,7 @@ pip install -r requirements.txt
 python generate_sample_data.py        # sample data (already included in data/)
 python triage.py --use-cached         # rebuild the report from the saved Claude answers
 streamlit run app.py                  # open the dashboard
-pytest                                # 16 tests: edge cases and dashboard buttons
+pytest                                # 22 tests: edge cases and dashboard buttons
 ```
 
 To call Claude live, sign in with `ant auth login` (or set `ANTHROPIC_API_KEY`) and run
@@ -38,7 +38,8 @@ Outputs: `output/report.html` (planner report), `output/metrics.xlsx` (Excel cro
 ## Dashboard
 
 - **Data:** use the sample data, or upload your own weekly CSV (a template is in the sidebar) plus an
-  optional price and cost CSV. Uploaded files stay in the session and are not saved.
+  optional price and cost CSV. Uploaded files stay in the session and are not saved. An empty, unreadable
+  or incomplete file gets a plain message saying what to fix, not a crash.
 - **Executive overview:** KPIs, simulated exposure by flagged SKU, portfolio forecast vs. actual.
 - **Forecast analysis:** any SKU's history, with stockout and promo weeks marked, raw vs. adjusted WAPE.
 - **Exception management:** exceptions ranked by dollars, and a chart of WAPE against dollars at stake.
@@ -49,7 +50,9 @@ Outputs: `output/report.html` (planner report), `output/metrics.xlsx` (Excel cro
   - A badge always shows whether results are a **live run** or a **saved demo**.
   - **Download analysis report** saves the HTML report.
   - Under each recommendation a planner can **approve, modify or reject** it and add notes. Decisions are
-    logged with a timestamp to `output/planner_decisions.csv`, which can be downloaded.
+    logged with a timestamp to `output/planner_decisions.csv`, which can be downloaded. Each decision
+    carries a dataset id (a hash of the uploaded data), so a decision on one upload never shows up on
+    another upload that happens to share a SKU.
 - **Model comparison:** diagnosis accuracy, number checks and coverage for each model. Response time,
   tokens, API cost and cost per exception appear only for runs made through the API; until then they
   show "not measured yet".
@@ -91,8 +94,8 @@ Outputs: `output/report.html` (planner report), `output/metrics.xlsx` (Excel cro
 - The sample data has 7 planted problems (`data/answer_key.csv`), and the rules also flag one SKU that
   is only noise, to test whether the AI invents a problem. The answer key is optional: real data has none.
 - `metrics.xlsx` recomputes raw WAPE, bias and adjusted WAPE with Excel formulas; all 26 SKUs match Python.
-- 16 automated tests cover zero sales, perfect forecasts, blank and duplicate rows, number checks, stale
-  saved answers, and the dashboard buttons (with the AI call mocked, so tests never use an API key).
+- 22 automated tests cover zero sales, perfect forecasts, blank and duplicate rows, empty or broken uploads,
+  number checks, stale saved answers, decisions kept per dataset, and the dashboard buttons (with the AI call mocked, so tests never use an API key).
 - Saved Claude answers carry a fingerprint of the data, rules, instructions and schema. If any of them
   change, `--use-cached` refuses the old answer.
 - In an earlier version, Haiku skipped one flagged SKU; the coverage check caught it.
