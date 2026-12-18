@@ -4,7 +4,7 @@ Every SKU, number and retailer here is fictional. A few SKUs get a planted probl
 so the triage tool can be scored against a known answer key.
 
 Run:  python generate_sample_data.py
-Writes: data/sales_forecast.csv and data/answer_key.csv
+Writes: data/sales_forecast.csv, data/sku_master.csv and data/answer_key.csv
 """
 from pathlib import Path
 import numpy as np
@@ -46,6 +46,19 @@ CATALOG = [
     ("GB-BN-01", "Trash Can Storage, 2-Bin", "Garbage Storage", 70, 0.3),
     ("DB-090-NEW", "Deck Box 90 gal, Slate (new 2026)", "Deck Boxes", 200, 0.5),
 ]
+
+# Simulated wholesale price, unit cost and supplier lead time per SKU (all made up)
+# sku: (unit_price_usd, unit_cost_usd, lead_time_weeks)
+FINANCIALS = {
+    "DB-120-BR": (78, 46, 6), "DB-150-GR": (98, 58, 6), "DB-070-BE": (52, 30, 6), "DB-230-BR": (135, 82, 8),
+    "SH-0604-GR": (420, 275, 10), "SH-0705-BE": (560, 365, 10), "SH-0806-GR": (780, 505, 12),
+    "SH-1008-BR": (1150, 760, 12), "SH-0402-GR": (260, 165, 8),
+    "PF-CH-01": (64, 37, 8), "PF-SF-02": (145, 88, 8), "PF-TB-03": (58, 33, 6), "PF-SET-04": (310, 195, 10),
+    "PF-BN-05": (120, 72, 8), "PL-RB-01": (48, 27, 6), "PL-PT-02": (55, 31, 6), "PL-CP-03": (70, 42, 6),
+    "TS-RL-01": (88, 52, 6), "TS-WB-02": (72, 43, 6), "TS-OR-03": (26, 14, 4), "TS-BX-04": (18, 10, 4),
+    "TS-SH-05": (190, 118, 8), "CO-CL-01": (95, 56, 8), "CO-RL-02": (75, 44, 8), "GB-BN-01": (150, 92, 8),
+    "DB-090-NEW": (68, 40, 6),
+}
 
 # Planted problems in the last 13 weeks. This is the answer key.
 PLANTED = {
@@ -111,6 +124,10 @@ for sku, desc, cat, base, strength in CATALOG:
 
 df = pd.DataFrame(rows)
 df.to_csv(OUT / "sales_forecast.csv", index=False)
+pd.DataFrame(
+    [{"sku": sku, "unit_price_usd": p, "unit_cost_usd": c, "lead_time_weeks": lt}
+     for sku, (p, c, lt) in FINANCIALS.items()]
+).to_csv(OUT / "sku_master.csv", index=False)
 pd.DataFrame(
     [{"sku": k, "planted_issue": v} for k, v in PLANTED.items()]
 ).to_csv(OUT / "answer_key.csv", index=False)

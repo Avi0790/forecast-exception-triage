@@ -1,153 +1,336 @@
 {
-  "findings": [
-    {
-      "sku": "DB-090-NEW",
-      "issue_type": "new_item_volatility",
-      "headline": "New deck box is selling well above its launch forecast, with only 10 weeks of history",
-      "evidence": "With 10 weeks of history, actuals totaled 2639 units against a forecast of 1800 (bias -31.8%, tracking signal 8.7). The launch forecast was a flat weekly number, while actual weekly sales swung widely. Demand ran above forecast in most weeks, with two soft weeks in late October and early November. There were no stockouts (0 stockout weeks) and no promotions (0 promo weeks), so this is real demand rather than a supply or promo effect. WAPE is 47.5%.",
-      "cited_numbers": [
-        {"metric": "weeks_of_history", "value": 10},
-        {"metric": "total_actual_units", "value": 2639},
-        {"metric": "total_forecast_units", "value": 1800},
-        {"metric": "bias_pct", "value": -31.8},
-        {"metric": "tracking_signal", "value": 8.7},
-        {"metric": "stockout_weeks", "value": 0},
-        {"metric": "promo_weeks", "value": 0},
-        {"metric": "wape_pct", "value": 47.5}
-      ],
-      "recommended_action": "Raise the flat launch baseline toward the observed run rate, keeping some caution for the volatility, and re-check it weekly until there is a longer history. Confirm with Sales whether retailer store counts or modulars changed, so the step-up can be explained.",
-      "suggested_forecast_change_pct": 35,
-      "confidence": "medium"
-    },
-    {
-      "sku": "DB-150-GR",
-      "issue_type": "promo_missed",
-      "headline": "A 3-week promo was not in the forecast; the baseline is tracking fine",
-      "evidence": "In the 3 promo weeks, sales roughly doubled while the forecast stayed at baseline. That accounts for most of the gap between 2574 actual and 2058 forecast units (bias -20.0%, WAPE 27.1%, tracking signal 9.6). In the weeks without a promo, forecast and actuals are close. There were no stockouts (0 stockout weeks).",
-      "cited_numbers": [
-        {"metric": "promo_weeks", "value": 3},
-        {"metric": "total_actual_units", "value": 2574},
-        {"metric": "total_forecast_units", "value": 2058},
-        {"metric": "bias_pct", "value": -20.0},
-        {"metric": "wape_pct", "value": 27.1},
-        {"metric": "tracking_signal", "value": 9.6},
-        {"metric": "stockout_weeks", "value": 0}
-      ],
-      "recommended_action": "Leave the baseline as it is. Work with Sales and Marketing so that promo events reach the demand plan before they run, and record the lift from this event to plan future promos.",
-      "suggested_forecast_change_pct": null,
-      "confidence": "high"
-    },
-    {
-      "sku": "PF-CH-01",
-      "issue_type": "over_forecast",
-      "headline": "The lounge chair forecast has run well above demand every week",
-      "evidence": "The forecast was above actuals in every week: 1628 units forecast against 1012 sold (bias 60.9%, WAPE 60.9%, tracking signal -13.0). Inventory was always available (0 stockout weeks) and there were no promos (0 promo weeks), so this is a real demand shortfall, not lost sales. The forecast has followed the seasonal decline, but from too high a level. There are 52 weeks of history.",
-      "cited_numbers": [
-        {"metric": "total_forecast_units", "value": 1628},
-        {"metric": "total_actual_units", "value": 1012},
-        {"metric": "bias_pct", "value": 60.9},
-        {"metric": "wape_pct", "value": 60.9},
-        {"metric": "tracking_signal", "value": -13.0},
-        {"metric": "stockout_weeks", "value": 0},
-        {"metric": "promo_weeks", "value": 0},
-        {"metric": "weeks_of_history", "value": 52}
-      ],
-      "recommended_action": "Cut the go-forward baseline and check open purchase orders and production for this chair so excess inventory does not build into the off-season. Ask Sales whether a retailer has reduced distribution.",
-      "suggested_forecast_change_pct": -30,
-      "confidence": "high"
-    },
-    {
-      "sku": "PL-RB-01",
-      "issue_type": "promo_missed",
-      "headline": "The raised bed miss comes from 3 promo weeks that were not in the forecast",
-      "evidence": "Sales jumped in the 3 promo weeks while the forecast kept falling with the season. That produced most of the gap between 1490 actual and 1149 forecast units (bias -22.9%, tracking signal 11.9, WAPE 25.0%). Outside those weeks the forecast matches actuals closely. There were no stockouts (0 stockout weeks).",
-      "cited_numbers": [
-        {"metric": "promo_weeks", "value": 3},
-        {"metric": "total_actual_units", "value": 1490},
-        {"metric": "total_forecast_units", "value": 1149},
-        {"metric": "bias_pct", "value": -22.9},
-        {"metric": "tracking_signal", "value": 11.9},
-        {"metric": "wape_pct", "value": 25.0},
-        {"metric": "stockout_weeks", "value": 0}
-      ],
-      "recommended_action": "Leave the baseline as it is. Load the promo calendar into the plan for upcoming events and save this event's lift as a reference for the spring garden season.",
-      "suggested_forecast_change_pct": null,
-      "confidence": "high"
-    },
-    {
-      "sku": "SH-0806-GR",
-      "issue_type": "stockout",
-      "headline": "The shed was out of stock for 5 weeks: lost sales, not weaker demand",
-      "evidence": "On-hand inventory was zero for 5 weeks (stockout_weeks 5), and sales fell to almost nothing during that time. That explains the gap between 300 forecast and 206 actual units (bias 45.6%, WAPE 48.5%, tracking signal -12.2). Before and after the stockout, actuals were close to the forecast. There were no promos (0 promo weeks).",
-      "cited_numbers": [
-        {"metric": "stockout_weeks", "value": 5},
-        {"metric": "total_forecast_units", "value": 300},
-        {"metric": "total_actual_units", "value": 206},
-        {"metric": "bias_pct", "value": 45.6},
-        {"metric": "wape_pct", "value": 48.5},
-        {"metric": "tracking_signal", "value": -12.2},
-        {"metric": "promo_weeks", "value": 0}
-      ],
-      "recommended_action": "Leave the forecast as it is, and mark the stockout weeks so they do not pull down the statistical history. Work with Supply Planning on the root cause and check that the replenishment and safety stock settings prevent a repeat.",
-      "suggested_forecast_change_pct": null,
-      "confidence": "high"
-    },
-    {
-      "sku": "TS-OR-03",
-      "issue_type": "under_forecast",
-      "headline": "The parts organizer is consistently selling well above forecast",
-      "evidence": "Actuals beat the forecast in every week: 6147 units sold against 4081 forecast (bias -33.6%, WAPE 33.6%, tracking signal 13.0). There were no promos (0 promo weeks) and no stockouts (0 stockout weeks), so this is a sustained step-up in baseline demand. There are 52 weeks of history.",
-      "cited_numbers": [
-        {"metric": "total_actual_units", "value": 6147},
-        {"metric": "total_forecast_units", "value": 4081},
-        {"metric": "bias_pct", "value": -33.6},
-        {"metric": "wape_pct", "value": 33.6},
-        {"metric": "tracking_signal", "value": 13.0},
-        {"metric": "promo_weeks", "value": 0},
-        {"metric": "stockout_weeks", "value": 0},
-        {"metric": "weeks_of_history", "value": 52}
-      ],
-      "recommended_action": "Raise the baseline now and pass the higher demand to Supply Planning: on-hand inventory covers only about one week of sales, so a stockout is a real risk. Ask Sales what is driving the lift, such as new doors or online growth.",
-      "suggested_forecast_change_pct": 45,
-      "confidence": "high"
-    },
-    {
-      "sku": "TS-SH-05",
-      "issue_type": "noise_no_action",
-      "headline": "The garage cabinet forecast is accurate; the flag comes from a small, steady under-forecast",
-      "evidence": "WAPE is 8.1% and bias is -7.4% (1137 actual against 1053 forecast units). Both are within normal noise. The tracking signal of 11.9 is high only because the small miss has the same direction most weeks. There were no stockouts (0 stockout weeks) and no promos (0 promo weeks).",
-      "cited_numbers": [
-        {"metric": "wape_pct", "value": 8.1},
-        {"metric": "bias_pct", "value": -7.4},
-        {"metric": "total_actual_units", "value": 1137},
-        {"metric": "total_forecast_units", "value": 1053},
-        {"metric": "tracking_signal", "value": 11.9},
-        {"metric": "stockout_weeks", "value": 0},
-        {"metric": "promo_weeks", "value": 0}
-      ],
-      "recommended_action": "No change this week. Keep watching the tracking signal, and nudge the baseline up only if the small under-forecast keeps going for another month.",
-      "suggested_forecast_change_pct": null,
-      "confidence": "high"
-    },
-    {
-      "sku": "TS-WB-02",
-      "issue_type": "over_forecast",
-      "headline": "The work bench forecast is consistently too high, and inventory is building",
-      "evidence": "The forecast was above actuals in every week: 2163 forecast against 1379 sold (bias 56.9%, WAPE 56.9%, tracking signal -13.0). Inventory was always available (0 stockout weeks) and there were no promos (0 promo weeks), so demand has settled at a lower level. There are 52 weeks of history.",
-      "cited_numbers": [
-        {"metric": "total_forecast_units", "value": 2163},
-        {"metric": "total_actual_units", "value": 1379},
-        {"metric": "bias_pct", "value": 56.9},
-        {"metric": "wape_pct", "value": 56.9},
-        {"metric": "tracking_signal", "value": -13.0},
-        {"metric": "stockout_weeks", "value": 0},
-        {"metric": "promo_weeks", "value": 0},
-        {"metric": "weeks_of_history", "value": 52}
-      ],
-      "recommended_action": "Lower the baseline to match the steady actual run rate and ask Supply Planning to slow replenishment, because on-hand inventory is several weeks of sales.",
-      "suggested_forecast_change_pct": -35,
-      "confidence": "high"
-    }
-  ],
-  "sop_summary": "Two items are over-forecast and need cuts to avoid excess inventory (PF-CH-01 Lounge Chair, TS-WB-02 Work Bench). Two need increases: TS-OR-03 Parts Organizer, which is at stockout risk, and the new DB-090-NEW Deck Box, which is selling above its launch plan. The other misses came from promos missing from the plan (DB-150-GR, PL-RB-01) and a 5-week shed stockout (SH-0806-GR); none of those need a baseline change, and the TS-SH-05 flag is noise."
+  "model": "claude-opus-5-5",
+  "fingerprint": "a0a4e3b6344de3c0",
+  "run": {
+    "source": "imported"
+  },
+  "result": {
+    "findings": [
+      {
+        "sku": "TS-OR-03",
+        "issue_type": "under_forecast",
+        "headline": "Baseline forecast is consistently too low; demand running well above plan every week",
+        "evidence": "Actuals exceeded forecast in all 13 clean weeks with no stockouts or promos, so the miss is baseline demand, not supply or promo. WAPE is 33.6% with bias of -33.6% and a tracking signal of 13.0; total actuals were 6147 units against a forecast of 4081. Estimated lost or at-risk margin is $24,792, the highest exposure on the list.",
+        "cited_numbers": [
+          {
+            "metric": "clean_weeks",
+            "value": 13.0
+          },
+          {
+            "metric": "wape_pct",
+            "value": 33.6
+          },
+          {
+            "metric": "bias_pct",
+            "value": -33.6
+          },
+          {
+            "metric": "tracking_signal",
+            "value": 13.0
+          },
+          {
+            "metric": "total_actual_units",
+            "value": 6147.0
+          },
+          {
+            "metric": "total_forecast_units",
+            "value": 4081.0
+          },
+          {
+            "metric": "lost_or_at_risk_margin_usd",
+            "value": 24792.0
+          },
+          {
+            "metric": "exposure_usd",
+            "value": 24792.0
+          }
+        ],
+        "recommended_action": "Raise the go-forward baseline to the recent run rate and check that supply and on-hand coverage can support the higher volume. Ask the account team whether a distribution or placement gain explains the step-up.",
+        "suggested_forecast_change_pct": 50.0,
+        "confidence": "high"
+      },
+      {
+        "sku": "SH-0806-GR",
+        "issue_type": "stockout",
+        "headline": "Miss driven by a 5-week stockout, not by the baseline forecast",
+        "evidence": "On-hand was zero for 5 weeks from late October through November, and sales fell to near zero during that time. Excluding those weeks, adjusted WAPE is 6.9% and adjusted bias is 4.0% versus raw WAPE of 48.5%, so the baseline is sound. Estimated lost units are 86, with $23,650 of lost margin and $24,710 total exposure.",
+        "cited_numbers": [
+          {
+            "metric": "stockout_weeks",
+            "value": 5.0
+          },
+          {
+            "metric": "adj_wape_pct",
+            "value": 6.9
+          },
+          {
+            "metric": "adj_bias_pct",
+            "value": 4.0
+          },
+          {
+            "metric": "wape_pct",
+            "value": 48.5
+          },
+          {
+            "metric": "est_lost_units",
+            "value": 86.0
+          },
+          {
+            "metric": "lost_or_at_risk_margin_usd",
+            "value": 23650.0
+          },
+          {
+            "metric": "exposure_usd",
+            "value": 24710.0
+          }
+        ],
+        "recommended_action": "Leave the baseline as is and work with supply on the root cause of the stockout and on safety stock so it does not repeat. Make sure stockout weeks are cleansed from the demand history so they do not pull the forecast down.",
+        "suggested_forecast_change_pct": null,
+        "confidence": "high"
+      },
+      {
+        "sku": "DB-090-NEW",
+        "issue_type": "new_item_volatility",
+        "headline": "New deck box selling well above its flat launch forecast, with volatile weeks",
+        "evidence": "The item has only 10 weeks of history and the forecast is a flat launch number. Actuals totaled 2639 units against a forecast of 1800, giving bias of -31.8% and WAPE of 47.5%. Most weeks ran well above forecast, but two weeks in late October and early November came in far below it, so the early run rate is still noisy. Exposure is $23,492.",
+        "cited_numbers": [
+          {
+            "metric": "weeks_of_history",
+            "value": 10.0
+          },
+          {
+            "metric": "total_actual_units",
+            "value": 2639.0
+          },
+          {
+            "metric": "total_forecast_units",
+            "value": 1800.0
+          },
+          {
+            "metric": "bias_pct",
+            "value": -31.8
+          },
+          {
+            "metric": "wape_pct",
+            "value": 47.5
+          },
+          {
+            "metric": "exposure_usd",
+            "value": 23492.0
+          }
+        ],
+        "recommended_action": "Replace the flat launch forecast with one based on actual sell-through to date, and review it weekly until the pattern settles. Check with the retailer whether the two low weeks were caused by store set timing or display changes.",
+        "suggested_forecast_change_pct": 40.0,
+        "confidence": "medium"
+      },
+      {
+        "sku": "TS-WB-02",
+        "issue_type": "over_forecast",
+        "headline": "Work bench forecast consistently too high, building excess inventory",
+        "evidence": "Forecast exceeded actuals in all 13 clean weeks with no stockouts or promos. Total forecast was 2163 units against 1379 actual, with WAPE and bias both at 56.9% and a tracking signal of -13.0. Excess inventory is $33,712, with $2,107 carrying cost and $6,742 markdown risk, for $8,849 of exposure.",
+        "cited_numbers": [
+          {
+            "metric": "clean_weeks",
+            "value": 13.0
+          },
+          {
+            "metric": "total_forecast_units",
+            "value": 2163.0
+          },
+          {
+            "metric": "total_actual_units",
+            "value": 1379.0
+          },
+          {
+            "metric": "wape_pct",
+            "value": 56.9
+          },
+          {
+            "metric": "bias_pct",
+            "value": 56.9
+          },
+          {
+            "metric": "tracking_signal",
+            "value": -13.0
+          },
+          {
+            "metric": "excess_inventory_usd",
+            "value": 33712.0
+          },
+          {
+            "metric": "carrying_cost_usd",
+            "value": 2107.0
+          },
+          {
+            "metric": "markdown_risk_usd",
+            "value": 6742.0
+          },
+          {
+            "metric": "exposure_usd",
+            "value": 8849.0
+          }
+        ],
+        "recommended_action": "Lower the baseline to match the steady recent run rate and cut or delay open replenishment orders. Review the excess with sales to decide whether a promotion is needed to clear it.",
+        "suggested_forecast_change_pct": -36.0,
+        "confidence": "high"
+      },
+      {
+        "sku": "TS-SH-05",
+        "issue_type": "noise_no_action",
+        "headline": "Flag is only from the tracking signal; error is small and within normal range",
+        "evidence": "The SKU was flagged only on a tracking signal of 11.9. WAPE is 8.1% and bias is -7.4%, with total actuals of 1137 units against a forecast of 1053, all in clean weeks. Exposure is $6,048. The forecast runs slightly low, but the miss is small.",
+        "cited_numbers": [
+          {
+            "metric": "tracking_signal",
+            "value": 11.9
+          },
+          {
+            "metric": "wape_pct",
+            "value": 8.1
+          },
+          {
+            "metric": "bias_pct",
+            "value": -7.4
+          },
+          {
+            "metric": "total_actual_units",
+            "value": 1137.0
+          },
+          {
+            "metric": "total_forecast_units",
+            "value": 1053.0
+          },
+          {
+            "metric": "exposure_usd",
+            "value": 6048.0
+          }
+        ],
+        "recommended_action": "No forecast change needed this week. Keep it on the watch list, and consider a small upward adjustment if the slight under-forecast continues next cycle.",
+        "suggested_forecast_change_pct": null,
+        "confidence": "medium"
+      },
+      {
+        "sku": "PF-CH-01",
+        "issue_type": "over_forecast",
+        "headline": "Patio chair forecast lagging the seasonal decline, leaving excess stock",
+        "evidence": "The forecast has been stepping down through the fall but stayed above actuals in all 13 clean weeks. Total forecast was 1628 units against 1012 actual, with WAPE and bias both at 60.9% and a tracking signal of -13.0. Excess inventory is $22,792, with $1,424 carrying cost and $4,558 markdown risk, for $5,982 of exposure.",
+        "cited_numbers": [
+          {
+            "metric": "clean_weeks",
+            "value": 13.0
+          },
+          {
+            "metric": "total_forecast_units",
+            "value": 1628.0
+          },
+          {
+            "metric": "total_actual_units",
+            "value": 1012.0
+          },
+          {
+            "metric": "wape_pct",
+            "value": 60.9
+          },
+          {
+            "metric": "bias_pct",
+            "value": 60.9
+          },
+          {
+            "metric": "tracking_signal",
+            "value": -13.0
+          },
+          {
+            "metric": "excess_inventory_usd",
+            "value": 22792.0
+          },
+          {
+            "metric": "carrying_cost_usd",
+            "value": 1424.0
+          },
+          {
+            "metric": "markdown_risk_usd",
+            "value": 4558.0
+          },
+          {
+            "metric": "exposure_usd",
+            "value": 5982.0
+          }
+        ],
+        "recommended_action": "Lower the off-season baseline to match recent weekly sales and check that the seasonal profile reflects how quickly patio demand drops after summer. Hold further replenishment until on-hand comes down.",
+        "suggested_forecast_change_pct": -30.0,
+        "confidence": "high"
+      },
+      {
+        "sku": "DB-150-GR",
+        "issue_type": "promo_missed",
+        "headline": "Three promo weeks were not in the forecast; baseline is fine",
+        "evidence": "Sales roughly doubled during the 3 promo weeks in October, and the forecast did not include the lift. Excluding promo weeks, adjusted WAPE is 7.9% and adjusted bias is 3.9%, compared with raw WAPE of 27.1% and bias of -20.0%. Exposure is small at $914.",
+        "cited_numbers": [
+          {
+            "metric": "promo_weeks",
+            "value": 3.0
+          },
+          {
+            "metric": "adj_wape_pct",
+            "value": 7.9
+          },
+          {
+            "metric": "adj_bias_pct",
+            "value": 3.9
+          },
+          {
+            "metric": "wape_pct",
+            "value": 27.1
+          },
+          {
+            "metric": "bias_pct",
+            "value": -20.0
+          },
+          {
+            "metric": "exposure_usd",
+            "value": 914.0
+          }
+        ],
+        "recommended_action": "Leave the baseline unchanged and get promo calendars from sales into the forecast process so future events are planned with a lift. Tag these weeks as promo so they are cleansed from the history.",
+        "suggested_forecast_change_pct": null,
+        "confidence": "high"
+      },
+      {
+        "sku": "PL-RB-01",
+        "issue_type": "promo_missed",
+        "headline": "Unforecast promo lift caused the miss; baseline is on target",
+        "evidence": "Actuals jumped well above forecast during the 3 promo weeks in October, and the forecast had no lift. Excluding promo weeks, adjusted WAPE is 6.1% and adjusted bias is -2.7%, compared with raw bias of -22.9% and a tracking signal of 11.9. Exposure is only $525.",
+        "cited_numbers": [
+          {
+            "metric": "promo_weeks",
+            "value": 3.0
+          },
+          {
+            "metric": "adj_wape_pct",
+            "value": 6.1
+          },
+          {
+            "metric": "adj_bias_pct",
+            "value": -2.7
+          },
+          {
+            "metric": "bias_pct",
+            "value": -22.9
+          },
+          {
+            "metric": "tracking_signal",
+            "value": 11.9
+          },
+          {
+            "metric": "exposure_usd",
+            "value": 525.0
+          }
+        ],
+        "recommended_action": "Keep the baseline as is and add promo lifts to the forecast for future events on this item. Tag the promo weeks so they do not inflate the baseline history.",
+        "suggested_forecast_change_pct": null,
+        "confidence": "high"
+      }
+    ],
+    "sop_summary": "The biggest baseline problems are TS-OR-03, which is under-forecast with $24,792 at risk, and over-forecasts on TS-WB-02 and PF-CH-01, which together carry $33,712 and $22,792 of excess inventory. SH-0806-GR lost $23,650 of margin to a stockout, and DB-090-NEW needs its flat launch forecast reset to actual sell-through. The DB-150-GR and PL-RB-01 misses came from promos missing from the forecast, and TS-SH-05 is within normal noise, so their baselines stay as they are."
+  }
 }
