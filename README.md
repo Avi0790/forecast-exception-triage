@@ -1,5 +1,7 @@
 # Forecast Exception Triage
 
+![tests](https://github.com/Avi0790/keter-forecast-triage/actions/workflows/tests.yml/badge.svg)
+
 A demand planner's weekly review tool. It scores every SKU's forecast, flags the ones that need
 attention, sizes each miss in dollars, asks Claude to diagnose each one in plain English, and
 then checks Claude's work.
