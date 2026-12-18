@@ -5,7 +5,6 @@ Uses the same calculations as triage.py. Sample data is made up; dollar figures 
 """
 from __future__ import annotations
 
-import csv
 import os
 from datetime import datetime
 
@@ -72,8 +71,12 @@ else:
         st.info("Upload a weekly CSV with these columns to analyze your own data: "
                 + ", ".join(f"`{c}`" for c in t.REQUIRED_COLUMNS))
         st.stop()
-    df = pd.read_csv(up)
-    master = pd.read_csv(up_master) if up_master else None
+    try:
+        df = t.read_csv_upload(up, "sales and forecast file")
+        master = t.read_csv_upload(up_master, "price and cost file") if up_master else None
+    except t.DataError as err:
+        st.error(f"Input data problem: {err}")
+        st.stop()
     answer_key = None
     data_label = f"Uploaded: {up.name}"
 
@@ -83,6 +86,7 @@ except t.DataError as err:
     st.error(f"Input data problem: {err}")
     st.stop()
 
+data_id = t.dataset_id(df, master)  # planner decisions are tied to this exact dataset
 flagged = m[m.flagged]
 prompt = t.build_prompt(flagged, review)
 model = st.sidebar.selectbox("Claude model", MODELS)
@@ -281,7 +285,7 @@ elif page == "AI insights":
     st.subheader("S&OP summary")
     st.info(result.sop_summary)
 
-    log = pd.read_csv(DECISIONS_LOG) if DECISIONS_LOG.exists() else pd.DataFrame()
+    log = t.read_decisions(DECISIONS_LOG)
     diag = checks["diagnosis"].drop_duplicates("sku").set_index("sku") if checks["diagnosis"] is not None else None
     bad_text = checks["in_text"][~checks["in_text"].found_in_data]
     lookup = m.set_index("sku")
@@ -308,10 +312,10 @@ elif page == "AI insights":
             st.markdown(" · ".join(notes))
 
             # Planner review: the AI recommends, a person decides
-            last = log[log.sku == f.sku].tail(1) if not log.empty else pd.DataFrame()
-            if not last.empty:
-                note_txt = last.notes.iloc[0] if isinstance(last.notes.iloc[0], str) else ""
-                st.caption(f"Last planner decision: **{last.decision.iloc[0]}** on {last.timestamp.iloc[0]}"
+            last = t.last_decision(log, f.sku, data_id)
+            if last is not None:
+                note_txt = last.notes if isinstance(last.notes, str) else ""
+                st.caption(f"Last planner decision on this dataset: **{last.decision}** on {last.timestamp}"
                            + (f" · note: {note_txt}" if note_txt else ""))
             with st.form(f"review_{f.sku}", border=False):
                 d1, d2 = st.columns([2, 1])
@@ -320,24 +324,23 @@ elif page == "AI insights":
                                              value=float(f.suggested_forecast_change_pct or 0), step=5.0, key=f"c_{f.sku}")
                 note = st.text_input("Planner notes", key=f"n_{f.sku}")
                 if st.form_submit_button("Save decision"):
-                    DECISIONS_LOG.parent.mkdir(exist_ok=True)
-                    new_file = not DECISIONS_LOG.exists()
                     final = (new_change if decision == "Modify"
                              else f.suggested_forecast_change_pct if decision == "Approve" else None)
-                    with DECISIONS_LOG.open("a", newline="") as fh:
-                        w = csv.writer(fh)
-                        if new_file:
-                            w.writerow(["timestamp", "sku", "model", "ai_issue", "ai_change_pct", "decision",
-                                        "final_change_pct", "notes", "data_fingerprint"])
-                        w.writerow([datetime.now().strftime("%Y-%m-%d %H:%M"), f.sku, model, f.issue_type,
-                                    f.suggested_forecast_change_pct, decision, final, note,
-                                    t.prompt_fingerprint(prompt, model)])
+                    t.append_decision(DECISIONS_LOG, {
+                        "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M"), "dataset_id": data_id,
+                        "sku": f.sku, "model": model, "ai_issue": f.issue_type,
+                        "ai_change_pct": f.suggested_forecast_change_pct, "decision": decision,
+                        "final_change_pct": final, "notes": note,
+                        "data_fingerprint": t.prompt_fingerprint(prompt, model)})
                     st.rerun()
 
     if DECISIONS_LOG.exists():
-        with st.expander("Planner decision log"):
-            log = pd.read_csv(DECISIONS_LOG)
-            st.dataframe(log.iloc[::-1], hide_index=True, width="stretch")
+        with st.expander(f"Planner decision log (dataset {data_id})"):
+            log = t.read_decisions(DECISIONS_LOG)
+            mine = log[log.dataset_id == data_id]
+            st.caption(f"{len(mine)} decision(s) on this dataset, {len(log) - len(mine)} on other datasets. "
+                       "The download has all of them.")
+            st.dataframe(mine.iloc[::-1], hide_index=True, width="stretch")
             st.download_button("Download decision log", DECISIONS_LOG.read_bytes(), "planner_decisions.csv", "text/csv")
 
 # ---------------------------------------------------------------- model comparison
