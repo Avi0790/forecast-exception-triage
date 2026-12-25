@@ -7,18 +7,21 @@ from __future__ import annotations
 
 import os
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import providers as pv
 import triage as t
 
 NAVY, INK, MUTED, GRID = "#1b365d", "#1c2128", "#5b6573", "#e6e9ee"
 SERIES = ["#257de0", "#f47230", "#00b894"]  # validated categorical slots 1-3
 PRIORITY_COLORS = {"Critical": "#fde2e1", "High": "#fdebd3", "Medium": "#eef2f7", "Low": "#e3f4e8"}
 MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"]
-DECISIONS_LOG = t.OUT / "planner_decisions.csv"
+# In a container the decision log lives on mounted storage (TRIAGE_DECISIONS_DIR) so it survives restarts.
+DECISIONS_LOG = Path(os.environ.get("TRIAGE_DECISIONS_DIR") or t.OUT) / "planner_decisions.csv"
 PAGES = ["Executive overview", "Forecast analysis", "Exception management", "AI insights", "Model comparison"]
 
 st.set_page_config(page_title="Forecast Exception Triage", layout="wide")
@@ -89,7 +92,15 @@ except t.DataError as err:
 data_id = t.dataset_id(df, master)  # planner decisions are tied to this exact dataset
 flagged = m[m.flagged]
 prompt = t.build_prompt(flagged, review)
-model = st.sidebar.selectbox("Claude model", MODELS)
+available = pv.configured()
+preferred = os.environ.get("TRIAGE_PROVIDER", "anthropic")
+provider = st.sidebar.selectbox("AI provider", available, format_func=pv.LABELS.get,
+                                index=available.index(preferred) if preferred in available else 0)
+if provider in ("anthropic", "foundry"):
+    model = st.sidebar.selectbox("Claude model", MODELS)
+else:
+    model = st.sidebar.text_input("Deployment name" if provider == "azure-openai" else "Serving endpoint",
+                                  os.environ.get("TRIAGE_MODEL", "")).strip()
 st.sidebar.markdown(f'<p class="note">{data_label}. Review window: last {t.REVIEW_WEEKS} weeks. '
                     "Dollar figures are simulated from the price and cost file.</p>", unsafe_allow_html=True)
 for w in warnings:
@@ -228,26 +239,32 @@ elif page == "Exception management":
 elif page == "AI insights":
     st.title("AI insights")
     b1, b2, b3 = st.columns(3)
-    with st.expander("API key (only needed for a live run)", expanded=False):
-        typed_key = st.text_input("Anthropic API key", type="password",
-                                  help="Used for this run only and never saved. Leave blank to use "
-                                       "ANTHROPIC_API_KEY or your `ant auth login` sign-in.")
-    run_live = b1.button("Run AI analysis", type="primary", disabled=flagged.empty)
+    typed_key = None
+    if provider in ("anthropic", "foundry", "azure-openai"):
+        with st.expander("API key (only needed for a live run)", expanded=False):
+            typed_key = st.text_input(f"{pv.LABELS[provider]} key", type="password",
+                                      help="Used for this run only and never saved. Leave blank to use the key "
+                                           "in the environment, or a managed identity on Azure.")
+    run_live = b1.button("Run AI analysis", type="primary", disabled=flagged.empty or not model)
     load_demo = b2.button("Load saved demo") or (st.query_params.get("demo") == "1" and not current_answer(model))
 
     if run_live:
         with st.spinner(f"Asking {model} to diagnose {len(flagged)} exceptions..."):
             try:
-                result, run = t.ask_claude(prompt, model, api_key=typed_key or os.environ.get("ANTHROPIC_API_KEY"))
+                if provider == "anthropic":
+                    result, run = t.ask_claude(prompt, model, api_key=typed_key or os.environ.get("ANTHROPIC_API_KEY"))
+                else:
+                    result, run = t.ask_model(prompt, model, provider, api_key=typed_key or None)
             except SystemExit as err:
                 st.error(str(err))
             except Exception as err:  # authentication, network or rate-limit errors from the SDK
-                st.error(f"The live run failed ({type(err).__name__}). Check the API key or try again.")
+                st.error(f"The live run failed ({type(err).__name__}). Check the {pv.LABELS[provider]} settings "
+                         "or key, then try again.")
             else:
                 fp = t.prompt_fingerprint(prompt, model)
                 st.session_state["ai"][(model, fp)] = {"result": result, "run": run, "mode": "live"}
                 if source == "Sample data":
-                    t.save_cache(model, fp, result, run)
+                    t.save_cache(model, fp, result, run, provider)
                 st.rerun()
     if load_demo:
         result, run = saved_answer(model)
@@ -266,7 +283,8 @@ elif page == "AI insights":
     s = t.summarize_checks(checks, len(flagged))
 
     if ans["mode"] == "live":
-        st.markdown(pill("live", f"Live run · {model} · {run.get('seconds', '?')}s · ${run.get('cost_usd', 0):.4f}"),
+        st.markdown(pill("live", f"Live run · {model} · {run.get('seconds', '?')}s"
+                         + (f" · ${run['cost_usd']:.4f}" if run.get("cost_usd") is not None else "")),
                     unsafe_allow_html=True)
     else:
         st.markdown(pill("cached", f"Saved demo answer · {model} · made for this exact data"), unsafe_allow_html=True)
@@ -369,8 +387,10 @@ else:
             "SKUs explained": f"{s['explained']}/{s['flagged']}",
             "Response time": f"{run['seconds']:.0f}s" if measured else "not measured yet",
             "Tokens in / out": f"{run['input_tokens']:,} / {run['output_tokens']:,}" if measured else "not measured yet",
-            "API cost": f"${run['cost_usd']:.4f}" if measured else "not measured yet",
-            "Cost per exception": f"${run['cost_usd'] / max(len(flagged), 1):.4f}" if measured else "not measured yet",
+            "API cost": f"${run['cost_usd']:.4f}" if measured and run.get("cost_usd") is not None
+            else "billed by deployment" if measured else "not measured yet",
+            "Cost per exception": f"${run['cost_usd'] / max(len(flagged), 1):.4f}" if measured and run.get("cost_usd") is not None
+            else "billed by deployment" if measured else "not measured yet",
         })
     if not rows:
         st.info("No model results for this data yet. Run AI analysis on the AI insights page.")

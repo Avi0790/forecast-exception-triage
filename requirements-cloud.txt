@@ -1,0 +1,5 @@
+# Extra packages for running in Azure or Databricks. Keyless sign-in to Azure (managed identity or az login),
+# and Databricks workspace authentication for Model Serving.
+-r requirements.txt
+azure-identity>=1.25
+databricks-sdk>=0.100

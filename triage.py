@@ -24,6 +24,8 @@ Run
   python triage.py --no-ai               # metrics, flags and dollars only
   python triage.py --export-prompt DIR   # write the exact prompt, system text and schema
   python triage.py --import-findings FILE --model ID   # store an answer produced elsewhere
+  python triage.py --provider azure-openai --model DEPLOYMENT   # see providers.py for each provider's settings
+  python triage.py --out /Volumes/main/planning/triage           # write outputs somewhere else
 """
 from __future__ import annotations
 
@@ -31,6 +33,7 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import re
 from pathlib import Path
 from typing import Literal, Optional
@@ -39,9 +42,12 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel
 
+import providers
+
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
-OUT = ROOT / "output"
+# Reports, saved answers and the decision log. Containers and Databricks jobs point this at mounted storage.
+OUT = Path(os.environ.get("TRIAGE_OUTPUT_DIR") or ROOT / "output")
 
 REVIEW_WEEKS = 13
 MODEL = "claude-opus-5-5"
@@ -358,49 +364,34 @@ def prompt_fingerprint(prompt: str, model: str) -> str:
 
 
 def ask_claude(prompt: str, model: str, api_key: Optional[str] = None) -> tuple[TriageResult, dict]:
-    import time
-    import anthropic
-
-    # A key typed into the dashboard is used for this call only and never saved.
-    # Otherwise the client reads ANTHROPIC_API_KEY or the `ant auth login` profile.
-    client = anthropic.Anthropic(api_key=api_key) if api_key else anthropic.Anthropic()
-    started = time.time()
-    response = client.messages.parse(
-        model=model,
-        max_tokens=16000,
-        system=SYSTEM,
-        thinking={"type": "adaptive"},
-        output_config={"effort": "high"},
-        messages=[{"role": "user", "content": prompt}],
-        output_format=TriageResult,
-    )
-    if response.stop_reason == "refusal":
-        raise SystemExit("Claude declined the request; see response.stop_details.")
-    u = response.usage
-    pin, pout = PRICES.get(model, (0, 0))
-    run = {
-        "seconds": round(time.time() - started, 1),
-        "input_tokens": u.input_tokens,
-        "output_tokens": u.output_tokens,
-        "cost_usd": round((u.input_tokens * pin + u.output_tokens * pout) / 1e6, 4),
-        "source": "api",
-        "measured_at": time.strftime("%Y-%m-%d %H:%M"),
-    }
-    return response.parsed_output, run
+    """Claude through the Anthropic API. Kept as its own function because the dashboard and tests use it."""
+    return ask_model(prompt, model, "anthropic", api_key)
 
 
-def cache_path(model: str) -> Path:
-    return OUT / f"ai_findings_{model}.json"
+def ask_model(prompt: str, model: str, provider: str = "anthropic",
+              api_key: Optional[str] = None) -> tuple[TriageResult, dict]:
+    """Any provider in providers.py. The answer goes through the same validation whichever one ran it."""
+    try:
+        return providers.ask(provider, system=SYSTEM, prompt=prompt, schema=TriageResult, model=model,
+                             api_key=api_key, prices=PRICES)
+    except providers.ProviderError as err:
+        raise SystemExit(str(err))
 
 
-def save_cache(model: str, fingerprint: str, result: TriageResult, run: dict) -> None:
-    OUT.mkdir(exist_ok=True)
-    cache_path(model).write_text(json.dumps(
-        {"model": model, "fingerprint": fingerprint, "run": run, "result": result.model_dump()}, indent=2))
+def cache_path(model: str, provider: str = "anthropic") -> Path:
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", model)
+    return OUT / (f"ai_findings_{name}.json" if provider == "anthropic" else f"ai_findings_{provider}_{name}.json")
 
 
-def load_cache(model: str, fingerprint: str) -> tuple[TriageResult, dict]:
-    path = cache_path(model)
+def save_cache(model: str, fingerprint: str, result: TriageResult, run: dict, provider: str = "anthropic") -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    cache_path(model, provider).write_text(json.dumps(
+        {"model": model, "provider": provider, "fingerprint": fingerprint, "run": run, "result": result.model_dump()},
+        indent=2))
+
+
+def load_cache(model: str, fingerprint: str, provider: str = "anthropic") -> tuple[TriageResult, dict]:
+    path = cache_path(model, provider)
     if not path.exists():
         raise SystemExit(f"No saved answer for {model}. Run without --use-cached first.")
     saved = json.loads(path.read_text())
@@ -641,14 +632,31 @@ table{{border-collapse:collapse;width:100%;font-size:13px}} td,th{{padding:6px 8
 
 
 # ---------------------------------------------------------------- main
-def main() -> None:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--use-cached", action="store_true", help="reuse the saved answer for this exact data")
     ap.add_argument("--no-ai", action="store_true", help="skip Claude")
     ap.add_argument("--model", default=MODEL, help="Claude model id, e.g. claude-haiku-5-5 to compare")
     ap.add_argument("--export-prompt", metavar="DIR", help="write system.txt, prompt.txt and schema.json, then stop")
     ap.add_argument("--import-findings", metavar="FILE", help="store a JSON answer produced elsewhere for --model")
-    args = ap.parse_args()
+    ap.add_argument("--provider", choices=providers.PROVIDERS, default=None,
+                    help="where the model runs (default: TRIAGE_PROVIDER or anthropic)")
+    ap.add_argument("--out", metavar="DIR", help="output folder (default: TRIAGE_OUTPUT_DIR or ./output)")
+    ap.add_argument("--fail-on-check", action="store_true",
+                    help="exit with status 2 if any AI check fails (for scheduled jobs)")
+    return ap
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    global OUT
+    if args.out:
+        OUT = Path(args.out)
+    try:
+        provider = args.provider or providers.default_provider()
+    except providers.ProviderError as err:
+        raise SystemExit(str(err))
+    model = args.model if (args.model != MODEL or provider in ("anthropic", "foundry")) else os.environ.get("TRIAGE_MODEL", "")
 
     try:
         m, review, answer_key, warnings = run_pipeline()
@@ -659,7 +667,7 @@ def main() -> None:
     flagged = m[m.flagged]
     print(f"Reviewed {len(m)} SKUs, flagged {len(flagged)}, simulated exposure {_usd(flagged.exposure_usd.sum())}")
     prompt = build_prompt(flagged, review)
-    fingerprint = prompt_fingerprint(prompt, args.model)
+    fingerprint = prompt_fingerprint(prompt, model)
 
     if args.export_prompt:
         d = Path(args.export_prompt)
@@ -673,17 +681,18 @@ def main() -> None:
     result = checks = None
     if args.import_findings:
         result = TriageResult.model_validate_json(Path(args.import_findings).read_text())
-        save_cache(args.model, fingerprint, result, {"source": "imported"})
-        print(f"Stored the imported answer for {args.model}.")
+        save_cache(model, fingerprint, result, {"source": "imported"}, provider)
+        print(f"Stored the imported answer for {model}.")
     elif not args.no_ai:
         if args.use_cached:
-            result, run = load_cache(args.model, fingerprint)
-            print("Using the saved Claude answer (data unchanged).")
+            result, run = load_cache(model, fingerprint, provider)
+            print("Using the saved answer (data unchanged).")
         else:
-            print(f"Asking {args.model} to diagnose {len(flagged)} exceptions...")
-            result, run = ask_claude(prompt, args.model)
-            save_cache(args.model, fingerprint, result, run)
-            print(f"{run['seconds']}s, {run['input_tokens']:,} in / {run['output_tokens']:,} out tokens, about ${run['cost_usd']}")
+            print(f"Asking {model} ({providers.LABELS[provider]}) to diagnose {len(flagged)} exceptions...")
+            result, run = ask_model(prompt, model, provider)
+            save_cache(model, fingerprint, result, run, provider)
+            cost = f", about ${run['cost_usd']}" if run.get("cost_usd") is not None else ""
+            print(f"{run['seconds']}s, {run['input_tokens']:,} in / {run['output_tokens']:,} out tokens{cost}")
     if result:
         checks = validate(result, flagged, review, answer_key)
         s = summarize_checks(checks, len(flagged))
@@ -694,10 +703,16 @@ def main() -> None:
             print(f"Diagnoses matching answer key: {s['diag_ok']}/{s['diag_total']}")
             print(checks["diagnosis"].to_string(index=False))
 
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     write_excel(m, review, OUT / "metrics.xlsx")
-    write_html(m, review, result, checks, args.model, OUT / "report.html")
+    write_html(m, review, result, checks, model, OUT / "report.html")
     print(f"Wrote {OUT/'report.html'} and {OUT/'metrics.xlsx'}")
+    if args.fail_on_check and checks is not None:
+        s = summarize_checks(checks, len(flagged))
+        failed = (s["cited_ok"] < s["cited_total"] or s["text_ok"] < s["text_total"]
+                  or s["explained"] < s["flagged"] or bool(s["duplicates"]) or bool(s["extra"]))
+        if failed:
+            raise SystemExit(2)
 
 
 if __name__ == "__main__":

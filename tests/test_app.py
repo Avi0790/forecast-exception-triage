@@ -63,3 +63,28 @@ def test_failed_live_run_shows_error_and_no_key_is_saved(out_dir, monkeypatch):
     at.button[0].click().run()
     assert any("live run failed" in e.value for e in at.error)
     assert not any("sk-test-not-real" in p.read_text() for p in out_dir.iterdir() if p.is_file())
+
+
+def test_azure_openai_provider_runs_through_ask_model_and_shows_no_guessed_cost(out_dir, monkeypatch):
+    monkeypatch.setenv("AZURE_OPENAI_ENDPOINT", "https://contoso.openai.azure.com")
+    monkeypatch.setenv("TRIAGE_PROVIDER", "azure-openai")
+    monkeypatch.setenv("TRIAGE_MODEL", "triage")
+    saved, _ = t.load_cache("claude-opus-5-5", t.prompt_fingerprint(
+        t.build_prompt(*(lambda m, r, k, w: (m[m.flagged], r))(*t.run_pipeline())), "claude-opus-5-5"))
+    calls = []
+    run = {"seconds": 12.0, "input_tokens": 5000, "output_tokens": 3000, "cost_usd": None, "source": "api",
+           "provider": "azure-openai"}
+
+    def fake(prompt, model, provider, api_key=None):
+        calls.append((model, provider))
+        return saved, run
+
+    monkeypatch.setattr(t, "ask_model", fake)
+    at = app(3)
+    assert at.selectbox[0].value == "azure-openai"
+    at.button[0].click().run()
+    assert not at.exception
+    assert calls == [("triage", "azure-openai")]
+    live = [m.value for m in at.markdown if "Live run" in m.value]
+    assert live and "$" not in live[0]
+    assert (out_dir / "ai_findings_azure-openai_triage.json").exists()

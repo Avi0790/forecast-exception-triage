@@ -1,0 +1,9 @@
+# For `databricks apps deploy` (manual path). A bundle deploy uses the config in databricks.yml instead.
+command: ["streamlit", "run", "app.py"]
+env:
+  - name: TRIAGE_PROVIDER
+    value: databricks
+  - name: TRIAGE_MODEL
+    valueFrom: llm
+  - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
+    value: "false"

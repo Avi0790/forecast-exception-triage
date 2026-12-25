@@ -1,0 +1,101 @@
+# Databricks Asset Bundle: the dashboard as a Databricks App, and a weekly job that scores the latest data,
+# asks a Model Serving endpoint to diagnose the exceptions, checks the answers and writes the report to a
+# Unity Catalog volume. Deploy with the Databricks CLI (docs/deploy-databricks.md):
+#
+#   databricks bundle validate
+#   databricks bundle deploy -t dev
+#   databricks bundle run forecast_triage_app -t dev     # start the app
+#   databricks bundle run weekly_triage -t dev           # run the job once now
+bundle:
+  name: forecast-exception-triage
+
+variables:
+  serving_endpoint:
+    description: Model Serving endpoint that diagnoses exceptions (a Foundation Model API endpoint works).
+    default: databricks-claude-sonnet-4-5
+  catalog:
+    description: Unity Catalog catalog for the output volume.
+    default: main
+  schema:
+    description: Schema for the output volume. It must already exist.
+    default: planning
+
+sync:
+  exclude:
+    - infra/**
+    - tests/**
+    - docs/**
+    - .github/**
+    - Dockerfile
+
+resources:
+  volumes:
+    triage_output:
+      catalog_name: ${var.catalog}
+      schema_name: ${var.schema}
+      name: forecast_triage
+      comment: Weekly forecast triage reports, workbooks and saved model answers.
+
+  jobs:
+    weekly_triage:
+      name: forecast-triage-weekly
+      max_concurrent_runs: 1
+      schedule:
+        # Mondays at 06:00, before the weekly demand review. Starts paused; unpause when the data feed is live.
+        quartz_cron_expression: "0 0 6 ? * MON"
+        timezone_id: America/Chicago
+        pause_status: PAUSED
+      tasks:
+        - task_key: triage
+          environment_key: default
+          spark_python_task:
+            python_file: ./triage.py
+            parameters:
+              - --provider
+              - databricks
+              - --model
+              - ${var.serving_endpoint}
+              - --out
+              - /Volumes/${var.catalog}/${var.schema}/forecast_triage/latest
+              # Fail the run, and alert its owner, if any number the model cites does not match the data.
+              - --fail-on-check
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "2"
+            dependencies:
+              - anthropic>=2.22
+              - openai>=3.70
+              - openpyxl
+              - pydantic>=2
+              - databricks-sdk>=0.100
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+
+  apps:
+    forecast_triage_app:
+      name: forecast-triage
+      description: Demand planner's weekly forecast exception review.
+      source_code_path: ./
+      config:
+        command: ["streamlit", "run", "app.py"]
+        env:
+          - name: TRIAGE_PROVIDER
+            value: databricks
+          - name: TRIAGE_MODEL
+            value_from: llm
+          - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
+            value: "false"
+      resources:
+        - name: llm
+          serving_endpoint:
+            name: ${var.serving_endpoint}
+            permission: CAN_QUERY
+
+targets:
+  dev:
+    mode: development
+    default: true
+  prod:
+    mode: production

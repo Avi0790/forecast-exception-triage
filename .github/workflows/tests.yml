@@ -11,7 +11,29 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements-cloud.txt
       - run: python -m pytest -q
       - name: Report rebuilds from the saved answers (no API key)
-        run: python triage.py --use-cached
+        run: python triage.py --use-cached --fail-on-check
+
+  container:
+    name: Container image and Azure template
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the image
+        run: docker build -t triage .
+      - name: Start it and wait for Streamlit's health check
+        run: |
+          docker run -d --name triage -p 8501:8501 triage
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8501/_stcore/health; then echo; exit 0; fi
+            sleep 2
+          done
+          docker logs triage
+          exit 1
+      - name: Compile the Bicep template
+        run: |
+          az bicep install
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep build-params --file infra/main.bicepparam --stdout > /dev/null

@@ -1,10 +1,14 @@
 # Forecast Exception Triage
 
-![tests](https://github.com/Avi0790/keter-forecast-triage/actions/workflows/tests.yml/badge.svg)
+![tests](https://github.com/Avi0790/forecast-exception-triage/actions/workflows/tests.yml/badge.svg)
 
 A demand planner's weekly review tool. It scores every SKU's forecast, flags the ones that need
 attention, sizes each miss in dollars, asks Claude to diagnose each one in plain English, and
 then checks Claude's work.
+
+It runs on a laptop, in a container on Azure Container Apps, or as a Databricks App with a scheduled job, and
+the model can be Claude (Anthropic API or Microsoft Foundry), a model in Azure OpenAI, or a Databricks Model
+Serving endpoint. Whichever model answers, the same code checks its work.
 
 All data is made up, and every dollar figure is simulated from made-up costs and prices.
 No company or customer data is used.
@@ -18,13 +22,47 @@ pip install -r requirements.txt
 python generate_sample_data.py        # sample data (already included in data/)
 python triage.py --use-cached         # rebuild the report from the saved Claude answers
 streamlit run app.py                  # open the dashboard
-pytest                                # 22 tests: edge cases and dashboard buttons
+pytest                                # 37 tests: edge cases, dashboard, providers, deployment files
 ```
 
 To call Claude live, sign in with `ant auth login` (or set `ANTHROPIC_API_KEY`) and run
 `python triage.py`, or `python triage.py --model claude-haiku-5-5` to compare models.
 
 Outputs: `output/report.html` (planner report), `output/metrics.xlsx` (Excel cross-check) and the dashboard.
+
+## Choose where the model runs
+
+| Provider | Settings | Model argument |
+| --- | --- | --- |
+| `anthropic` (default) | `ANTHROPIC_API_KEY` or `ant auth login` | Claude model id |
+| `foundry` | `ANTHROPIC_FOUNDRY_RESOURCE`, plus a key or Microsoft Entra ID | Claude model id |
+| `azure-openai` | `AZURE_OPENAI_ENDPOINT`, plus a key or Microsoft Entra ID | deployment name |
+| `databricks` | `DATABRICKS_HOST` and a token, or the app's identity inside Databricks | serving endpoint name |
+
+```bash
+pip install -r requirements-cloud.txt     # adds azure-identity and databricks-sdk
+python triage.py --provider azure-openai --model triage
+python triage.py --provider databricks --model databricks-claude-sonnet-4-5 --out /Volumes/main/planning/triage
+```
+
+Every provider gets the same system text, prompt and JSON schema (strict structured output), and returns the
+same typed object. Without a key, Azure providers sign in with `DefaultAzureCredential`: a managed identity in
+Azure, `az login` on a laptop. `--fail-on-check` makes the run exit with an error if any number the model
+cites does not match the data, so a scheduled job fails loudly instead of publishing a wrong report. The
+dashboard has the same provider choice in its sidebar. Cost is shown only where a public per-token price
+exists. Azure and Databricks deployments show "billed by deployment".
+
+## Deploy
+
+| Target | What you get | Guide |
+| --- | --- | --- |
+| Azure Container Apps | `Dockerfile`, `infra/main.bicep` (registry, managed identity, Azure OpenAI with keyless access, Azure Files for the decision log, Log Analytics), and a GitHub Actions workflow that deploys with OpenID Connect | [docs/deploy-azure.md](docs/deploy-azure.md) |
+| Databricks | `databricks.yml` bundle: the dashboard as a Databricks App with `CAN_QUERY` on one serving endpoint, and a weekly serverless job writing reports to a Unity Catalog volume | [docs/deploy-databricks.md](docs/deploy-databricks.md) |
+
+CI builds the container and waits for its health check, compiles the Bicep template, and tests that the
+Databricks job's parameters are accepted by `triage.py` and that the app config matches the endpoint it is
+granted. These files have not been run against a live Azure subscription or Databricks workspace from this
+repository: the guides list the exact commands to do that with your own account.
 
 ## How it works
 
@@ -96,8 +134,10 @@ Outputs: `output/report.html` (planner report), `output/metrics.xlsx` (Excel cro
 - The sample data has 7 planted problems (`data/answer_key.csv`), and the rules also flag one SKU that
   is only noise, to test whether the AI invents a problem. The answer key is optional: real data has none.
 - `metrics.xlsx` recomputes raw WAPE, bias and adjusted WAPE with Excel formulas; all 26 SKUs match Python.
-- 22 automated tests cover zero sales, perfect forecasts, blank and duplicate rows, empty or broken uploads,
-  number checks, stale saved answers, decisions kept per dataset, and the dashboard buttons (with the AI call mocked, so tests never use an API key).
+- 37 automated tests cover zero sales, perfect forecasts, blank and duplicate rows, empty or broken uploads,
+  number checks, stale saved answers, decisions kept per dataset, the dashboard buttons, every provider's
+  setup and a full request through the real Anthropic and OpenAI SDKs (only the HTTP layer is replaced, so
+  tests never use an API key), and the deployment files.
 - Saved Claude answers carry a fingerprint of the data, rules, instructions and schema. If any of them
   change, `--use-cached` refuses the old answer.
 - In an earlier version, Haiku skipped one flagged SKU; the coverage check caught it.

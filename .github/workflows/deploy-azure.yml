@@ -1,0 +1,66 @@
+# Builds the image in Azure Container Registry and rolls it out to Azure Container Apps.
+#
+# One-time setup (docs/deploy-azure.md): create a resource group, an Entra app registration with a federated
+# credential for this repository, and set these repository variables:
+#   AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, AZURE_RESOURCE_GROUP
+# No secrets are stored in GitHub: the workflow signs in with OpenID Connect.
+name: deploy-azure
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-azure
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      APP: fctriage
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Apply the infrastructure (keeps the image that is running now)
+        id: infra
+        run: |
+          current=$(az containerapp show -g "$RG" -n "$APP" --query "properties.template.containers[0].image" -o tsv 2>/dev/null || true)
+          az deployment group create -g "$RG" -n "triage-${{ github.run_number }}" \
+            -f infra/main.bicep -p infra/main.bicepparam \
+            ${current:+-p image="$current"} \
+            --query properties.outputs -o json > outputs.json
+          echo "registry=$(jq -r .registryName.value outputs.json)" >> "$GITHUB_OUTPUT"
+          echo "url=$(jq -r .appUrl.value outputs.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the image in the registry
+        run: az acr build -r "${{ steps.infra.outputs.registry }}" -t "triage:${{ github.sha }}" .
+
+      - name: Roll out the new image
+        # Through the template, not `az containerapp update`, so the port, probes and settings always match it.
+        run: |
+          server=$(az acr show -n "${{ steps.infra.outputs.registry }}" --query loginServer -o tsv)
+          az deployment group create -g "$RG" -n "triage-${{ github.run_number }}-image" \
+            -f infra/main.bicep -p infra/main.bicepparam -p image="$server/triage:${{ github.sha }}" -o none
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "${{ steps.infra.outputs.url }}/_stcore/health"; then echo; exit 0; fi
+            sleep 10
+          done
+          exit 1
