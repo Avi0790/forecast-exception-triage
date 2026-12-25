@@ -127,7 +127,11 @@ result = subprocess.run([sys.executable, "triage.py", *triage_args, "--out", out
                         capture_output=True, text=True, env=child_env)
 print(result.stdout[-4000:])
 print(result.stderr[-2000:])
-if result.returncode != 0:
+# Exit code 2 means the model's answer failed a check: the report is still written, with the problems listed
+# above. The scheduled job treats that as a failure (so its owner is emailed); here it is only a warning.
+if result.returncode == 2:
+    print("WARNING: the model's answer failed at least one check. See the lines above and the report.")
+elif result.returncode != 0:
     raise RuntimeError(f"triage.py exited with {result.returncode}")
 print(sorted(os.listdir(out_dir)))
 

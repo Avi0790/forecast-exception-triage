@@ -712,6 +712,14 @@ def main() -> None:
         failed = (s["cited_ok"] < s["cited_total"] or s["text_ok"] < s["text_total"]
                   or s["explained"] < s["flagged"] or bool(s["duplicates"]) or bool(s["extra"]))
         if failed:
+            bad_cited = checks["cited"][~checks["cited"].match]
+            bad_text = checks["in_text"][~checks["in_text"].found_in_data]
+            print("AI checks failed. The report was still written, with these problems marked:")
+            if len(bad_cited):
+                print(bad_cited.to_string(index=False))
+            if len(bad_text):
+                print("Numbers in the text that are not in the data:")
+                print(bad_text.to_string(index=False))
             raise SystemExit(2)
 
 
