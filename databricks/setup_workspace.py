@@ -119,8 +119,12 @@ print("Output folder:", out_dir)
 # COMMAND ----------
 
 triage_args = (["--provider", "databricks", "--model", endpoint, "--fail-on-check"] if endpoint else ["--no-ai"])
+# A child process cannot use the notebook's own sign-in, so hand it this session's host and token.
+token = w.config.authenticate()["Authorization"].removeprefix("Bearer ")
+child_env = {**os.environ, "DATABRICKS_HOST": w.config.host, "DATABRICKS_TOKEN": token}
+child_env.pop("DATABRICKS_AUTH_TYPE", None)
 result = subprocess.run([sys.executable, "triage.py", *triage_args, "--out", out_dir], cwd=repo,
-                        capture_output=True, text=True)
+                        capture_output=True, text=True, env=child_env)
 print(result.stdout[-4000:])
 print(result.stderr[-2000:])
 if result.returncode != 0:
