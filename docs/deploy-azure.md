@@ -67,6 +67,24 @@ One replica also keeps each browser's Streamlit websocket on the same instance.
    registry, rolls it out through the template, and checks the health endpoint. The app URL is in the
    deployment outputs.
 
+## On an Azure for Students subscription
+
+This is how the live demo is deployed. Student subscriptions have three limits, and the template handles each:
+
+- **Allowed regions only.** Check with `az policy assignment list` and pass a region your subscription allows
+  (the demo uses `northcentralus`).
+- **No ACR Tasks,** so `az acr build` is refused. The `publish-image` workflow builds the image in GitHub Actions
+  and pushes it to `ghcr.io/avi0790/forecast-exception-triage`, a public package the app pulls directly.
+- **Express Container Apps environment,** which cannot mount Azure Files or use sticky sessions. Leave
+  `persistDecisions` off (the default). The decision log then resets when the app restarts.
+
+```sh
+az group create -n rg-forecast-triage -l northcentralus
+az deployment group create -g rg-forecast-triage -f infra/main.bicep -p infra/main.bicepparam \
+  -p deployAzureOpenAI=false aiProvider=anthropic \
+  image=ghcr.io/avi0790/forecast-exception-triage:<commit sha>
+```
+
 ## Choosing the model
 
 | Setting in `infra/main.bicepparam` | Result |

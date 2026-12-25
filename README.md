@@ -2,6 +2,9 @@
 
 ![tests](https://github.com/Avi0790/forecast-exception-triage/actions/workflows/tests.yml/badge.svg)
 
+**[Open the live dashboard on Azure](https://fctriage.wittybush-2b92031b.northcentralus.azurecontainerapps.io/?page=3&demo=1)**
+(Azure Container Apps. It scales to zero when idle, so the first load can take about 20 seconds.)
+
 A demand planner's weekly review tool. It scores every SKU's forecast, flags the ones that need
 attention, sizes each miss in dollars, asks Claude to diagnose each one in plain English, and
 then checks Claude's work.
@@ -61,8 +64,7 @@ exists. Azure and Databricks deployments show "billed by deployment".
 
 CI builds the container and waits for its health check, compiles the Bicep template, and tests that the
 Databricks job's parameters are accepted by `triage.py` and that the app config matches the endpoint it is
-granted. These files have not been run against a live Azure subscription or Databricks workspace from this
-repository: the guides list the exact commands to do that with your own account.
+granted. The Azure template is deployed and running (link at the top), on an Azure for Students subscription.
 
 ## How it works
 
