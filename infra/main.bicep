@@ -16,7 +16,7 @@ param appName string = 'fctriage'
 
 param location string = resourceGroup().location
 
-@description('Image to run. The first deployment can use the public placeholder, then CI pushes the real image.')
+@description('Image to run: the placeholder, an image in this registry, or a public one such as ghcr.io/avi0790/forecast-exception-triage:<sha>.')
 param image string = 'mcr.microsoft.com/k8se/quickstart:latest'
 
 @description('Which AI provider the dashboard selects first: anthropic, foundry, azure-openai or databricks.')
@@ -194,7 +194,9 @@ var decisionsEnv = persistDecisions ? [{ name: 'TRIAGE_DECISIONS_DIR', value: '/
 var foundryEnv = empty(foundryResourceName) ? [] : [{ name: 'ANTHROPIC_FOUNDRY_RESOURCE', value: foundryResourceName }]
 var anthropicEnv = empty(anthropicApiKey) ? [] : [{ name: 'ANTHROPIC_API_KEY', secretRef: 'anthropic-api-key' }]
 var secrets = empty(anthropicApiKey) ? [] : [{ name: 'anthropic-api-key', value: anthropicApiKey }]
-var usesRegistry = startsWith(image, registry.properties.loginServer)
+// The first deployment can run Microsoft's placeholder image, which listens on port 80. Every real image is
+// the Streamlit app on 8501, whether it comes from this registry or a public one such as ghcr.io.
+var isPlaceholder = startsWith(image, 'mcr.microsoft.com/k8se/quickstart')
 
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
   name: appName
@@ -210,7 +212,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
       activeRevisionsMode: 'Single'
       ingress: {
         external: true
-        targetPort: usesRegistry ? 8501 : 80
+        targetPort: isPlaceholder ? 80 : 8501
         transport: 'auto'
         allowInsecure: false
       }
@@ -230,7 +232,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           resources: { cpu: json('1.0'), memory: '2Gi' }
           env: concat(baseEnv, decisionsEnv, openAIEnv, foundryEnv, anthropicEnv)
           volumeMounts: persistDecisions ? [{ volumeName: 'decisions', mountPath: '/data' }] : []
-          probes: usesRegistry
+          probes: !isPlaceholder
             ? [
                 {
                   type: 'Liveness'
