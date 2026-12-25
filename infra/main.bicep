@@ -213,8 +213,6 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: usesRegistry ? 8501 : 80
         transport: 'auto'
         allowInsecure: false
-        // Streamlit keeps a websocket per browser tab, so send a viewer back to the same replica.
-        stickySessions: { affinity: 'sticky' }
       }
       registries: [
         {
@@ -257,7 +255,9 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             }
           ]
         : []
-      // One replica at most: the decision log is a CSV file, and one writer keeps it consistent.
+      // One replica at most: the decision log is a CSV file, and one writer keeps it consistent. One replica
+      // also keeps each browser's Streamlit websocket on the same instance without sticky sessions, which
+      // Express environments do not offer.
       scale: { minReplicas: minReplicas, maxReplicas: 1 }
     }
   }
