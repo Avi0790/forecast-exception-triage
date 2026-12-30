@@ -166,3 +166,17 @@ Replace `data/sales_forecast.csv` with a weekly export (for example from SAP IBP
 the columns `week_ending, sku, description, category, forecast_units, actual_units, on_hand_units, promo_flag`,
 and `data/sku_master.csv` with real prices and costs. Remove `data/answer_key.csv`. Before sending real data
 to any AI tool, follow company data policy and use an approved account.
+
+### Check the price file before ranking exceptions
+
+Use one description and category per SKU across the weekly history and one row
+per SKU in the optional price file. Duplicates can multiply exposure when
+weekly totals join to prices. The pipeline stops on conflicting labels or
+duplicate price keys so a planner can correct the source.
+
+Price and cost must be finite and nonnegative. This model assumes nonnegative
+unit margin. For below-cost sales, omit the price file to review units only.
+A missing price row leaves that SKU unpriced. Treat dollar totals as partial
+until the unmatched SKUs have been reconciled.
+
+Run the focused checks with `python -m unittest discover -s tests -p test_pricing.py`.
