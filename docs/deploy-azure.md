@@ -30,7 +30,7 @@ flowchart LR
 | Container Apps environment and app | HTTPS ingress, health probes on `/_stcore/health`, scales to zero when idle |
 
 The app runs at most one replica, because the decision log is a CSV file and one writer keeps it consistent.
-Sticky sessions keep each browser's Streamlit websocket on the same replica.
+One replica also keeps each browser's Streamlit websocket on the same instance.
 
 ## One-time setup
 
