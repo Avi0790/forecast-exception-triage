@@ -10,7 +10,18 @@
   does not match the data fails, and the job's owner gets an email. The schedule (Mondays 06:00 Central) starts
   paused.
 
-## Steps
+## Quickest path: Databricks Free Edition, no CLI
+
+1. In the workspace, choose **Workspace > Create > Git folder** and paste
+   `https://github.com/Avi0790/forecast-exception-triage`.
+2. Open `databricks/setup_workspace.py` in that folder and choose **Run all**.
+
+The notebook finds a chat model endpoint the workspace may call (on Free Edition, `databricks-gpt-oss-120b`
+worked), creates the `workspace.planning.forecast_triage` volume, runs the triage once and writes the report
+there, creates the paused weekly job, and deploys the dashboard as a Databricks App. The first time you open the
+app, Databricks asks you to authorize it.
+
+## Steps with the Databricks CLI
 
 1. Install the Databricks CLI and sign in:
 

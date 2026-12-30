@@ -65,6 +65,9 @@ exists. Azure and Databricks deployments show "billed by deployment".
 CI builds the container and waits for its health check, compiles the Bicep template, and tests that the
 Databricks job's parameters are accepted by `triage.py` and that the app config matches the endpoint it is
 granted. The Azure template is deployed and running (link at the top), on an Azure for Students subscription.
+The Databricks side runs on Databricks Free Edition: `databricks/setup_workspace.py` is a notebook that sets
+everything up without the CLI (the app, the paused weekly job, the output volume and a first live run).
+Databricks Apps are only open to people signed in to the workspace, so that one has no public link.
 
 ## How it works
 
@@ -126,12 +129,17 @@ granted. The Azure template is deployed and running (link at the top), on an Azu
 
 ## How results are checked
 
-| Check | Claude Opus 5.5 | Claude Haiku 5.5 |
-|---|---|---|
-| Numbers Claude listed match the computed values | 59 of 59 | 54 of 54 |
-| Numbers written in Claude's text appear in the data | 57 of 57 | 47 of 47 |
-| Flagged SKUs explained, no duplicates or invented SKUs | 8 of 8 | 8 of 8 |
-| Root cause matches the answer key | 8 of 8 | 8 of 8 |
+| Check | Claude Opus 5.5 | Claude Haiku 5.5 | GPT-OSS 120B on Databricks |
+|---|---|---|---|
+| Numbers the model listed match the computed values | 59 of 59 | 54 of 54 | 47 of 47 |
+| Numbers written in the model's text appear in the data | 57 of 57 | 47 of 47 | 30 of 31 |
+| Flagged SKUs explained, no duplicates or invented SKUs | 8 of 8 | 8 of 8 | 8 of 8 |
+| Root cause matches the answer key | 8 of 8 | 8 of 8 | 8 of 8 |
+
+The GPT-OSS column is a live run through Databricks Model Serving (`databricks-gpt-oss-120b`, 45 seconds,
+4,423 tokens in and 3,395 out). It wrote one number in its text that is not in the data, so with
+`--fail-on-check` the run is marked failed and the report flags that number. That is the check doing its job:
+the diagnoses were right, but a planner should not see an unsupported figure without a warning.
 
 - The sample data has 7 planted problems (`data/answer_key.csv`), and the rules also flag one SKU that
   is only noise, to test whether the AI invents a problem. The answer key is optional: real data has none.
