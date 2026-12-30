@@ -1,6 +1,6 @@
 # Publishes the dashboard image to GitHub Container Registry on every push to main.
 # Azure for Students subscriptions cannot run ACR Tasks (az acr build), so the image is built here instead
-# and Azure Container Apps pulls it from ghcr.io.
+# and Azure Container Apps pulls it from ghcr.io (the package is public, like the repository).
 name: publish-image
 on:
   push:
