@@ -39,6 +39,9 @@ param foundryResourceName string = ''
 @description('Optional. Only needed for the anthropic provider. Stored as a Container Apps secret.')
 param anthropicApiKey string = ''
 
+@description('Mount an Azure Files share so the planner decision log survives restarts. Needs a Container Apps environment that supports storage; new subscriptions often get an Express environment, which does not.')
+param persistDecisions bool = false
+
 @description('0 lets the app scale to zero when idle (cheapest). 1 keeps it warm.')
 @minValue(0)
 @maxValue(1)
@@ -85,7 +88,7 @@ resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
-resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = if (persistDecisions) {
   name: take('${appName}${suffix}', 24)
   location: location
   tags: tags
@@ -98,12 +101,12 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   }
 }
 
-resource fileService 'Microsoft.Storage/storageAccounts/fileServices@2023-05-01' = {
+resource fileService 'Microsoft.Storage/storageAccounts/fileServices@2023-05-01' = if (persistDecisions) {
   parent: storage
   name: 'default'
 }
 
-resource share 'Microsoft.Storage/storageAccounts/fileServices/shares@2023-05-01' = {
+resource share 'Microsoft.Storage/storageAccounts/fileServices/shares@2023-05-01' = if (persistDecisions) {
   parent: fileService
   name: 'decisions'
   properties: { shareQuota: 1 }
@@ -124,14 +127,14 @@ resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-resource envStorage 'Microsoft.App/managedEnvironments/storages@2024-03-01' = {
+resource envStorage 'Microsoft.App/managedEnvironments/storages@2024-03-01' = if (persistDecisions) {
   parent: env
   name: 'decisions'
   properties: {
     azureFile: {
-      accountName: storage.name
-      accountKey: storage.listKeys().keys[0].value
-      shareName: share.name
+      accountName: storage!.name
+      accountKey: storage!.listKeys().keys[0].value
+      shareName: 'decisions'
       accessMode: 'ReadWrite'
     }
   }
@@ -178,7 +181,6 @@ resource openAIUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (d
 
 var baseEnv = [
   { name: 'TRIAGE_PROVIDER', value: aiProvider }
-  { name: 'TRIAGE_DECISIONS_DIR', value: '/data' }
   // DefaultAzureCredential picks the user-assigned identity by its client id.
   { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
 ]
@@ -188,6 +190,7 @@ var openAIEnv = deployAzureOpenAI
       { name: 'TRIAGE_MODEL', value: openAIDeploymentName }
     ]
   : []
+var decisionsEnv = persistDecisions ? [{ name: 'TRIAGE_DECISIONS_DIR', value: '/data' }] : []
 var foundryEnv = empty(foundryResourceName) ? [] : [{ name: 'ANTHROPIC_FOUNDRY_RESOURCE', value: foundryResourceName }]
 var anthropicEnv = empty(anthropicApiKey) ? [] : [{ name: 'ANTHROPIC_API_KEY', secretRef: 'anthropic-api-key' }]
 var secrets = empty(anthropicApiKey) ? [] : [{ name: 'anthropic-api-key', value: anthropicApiKey }]
@@ -227,8 +230,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           name: 'web'
           image: image
           resources: { cpu: json('1.0'), memory: '2Gi' }
-          env: concat(baseEnv, openAIEnv, foundryEnv, anthropicEnv)
-          volumeMounts: [{ volumeName: 'decisions', mountPath: '/data' }]
+          env: concat(baseEnv, decisionsEnv, openAIEnv, foundryEnv, anthropicEnv)
+          volumeMounts: persistDecisions ? [{ volumeName: 'decisions', mountPath: '/data' }] : []
           probes: usesRegistry
             ? [
                 {
@@ -245,18 +248,20 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             : []
         }
       ]
-      volumes: [
-        {
-          name: 'decisions'
-          storageType: 'AzureFile'
-          storageName: envStorage.name
-        }
-      ]
+      volumes: persistDecisions
+        ? [
+            {
+              name: 'decisions'
+              storageType: 'AzureFile'
+              storageName: 'decisions'
+            }
+          ]
+        : []
       // One replica at most: the decision log is a CSV file, and one writer keeps it consistent.
       scale: { minReplicas: minReplicas, maxReplicas: 1 }
     }
   }
-  dependsOn: [acrPull]
+  dependsOn: [acrPull, envStorage]
 }
 
 output appUrl string = 'https://${app.properties.configuration.ingress.fqdn}'

@@ -25,7 +25,7 @@ flowchart LR
 | User-assigned managed identity | Pulls the image and calls Azure OpenAI without keys |
 | Container Registry (Basic) | Holds the images CI builds. Admin user is off |
 | Azure OpenAI account and one model deployment (optional) | Local (key) auth is turned off. The identity gets the Cognitive Services OpenAI User role |
-| Storage account and file share | Keeps `planner_decisions.csv` across restarts, mounted at `/data` |
+| Storage account and file share (when `persistDecisions = true`) | Keeps `planner_decisions.csv` across restarts, mounted at `/data`. Off by default: Express environments, which new subscriptions often get, cannot mount Azure Files |
 | Log Analytics workspace | Container logs |
 | Container Apps environment and app | HTTPS ingress, health probes on `/_stcore/health`, scales to zero when idle |
 
