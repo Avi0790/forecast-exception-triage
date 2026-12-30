@@ -190,6 +190,11 @@ def check_input(df: pd.DataFrame, master: Optional[pd.DataFrame]) -> list[str]:
     negative = (df[UNIT_COLUMNS] < 0).any(axis=1)
     if negative.any():
         raise DataError(f"{int(negative.sum())} rows have negative units")
+    # The report groups by these labels. Conflicts would split one SKU into
+    # multiple rows and reuse the same clean-week totals on each row.
+    labels = df.groupby("sku")[["description", "category"]].nunique()
+    if (labels > 1).any().any():
+        raise DataError("Use one description and category per SKU across the weekly file.")
     warnings = []
     if master is not None:
         missing_m = [c for c in MASTER_COLUMNS if c not in master.columns]
@@ -198,7 +203,18 @@ def check_input(df: pd.DataFrame, master: Optional[pd.DataFrame]) -> list[str]:
     if master is None:
         warnings.append("No sku_master.csv: dollar exposure is skipped.")
     else:
-        no_cost = sorted(set(df.sku) - set(master.sku))
+        if master.sku.isna().any() or master.sku.astype(str).str.strip().eq("").any():
+            raise DataError("The price and cost file contains a blank SKU.")
+        if master.sku.duplicated().any():
+            raise DataError("The price and cost file has duplicate SKUs. Supply one row per SKU.")
+        for field in ("unit_price_usd", "unit_cost_usd"):
+            values = master[field]
+            if (not pd.api.types.is_numeric_dtype(values) or pd.api.types.is_bool_dtype(values)
+                    or values.isna().any() or not np.isfinite(values).all() or (values < 0).any()):
+                raise DataError(f"{field} must contain finite, nonnegative numbers.")
+        if (master.unit_price_usd < master.unit_cost_usd).any():
+            raise DataError("Below-cost sales require a separate margin model. Omit the price file for unit-only analysis.")
+        no_cost = sorted(str(sku) for sku in set(df.sku) - set(master.sku))
         if no_cost:
             warnings.append(f"No price or cost for {len(no_cost)} SKU(s): {', '.join(no_cost[:5])}")
     return warnings
@@ -258,7 +274,8 @@ def add_dollars(m: pd.DataFrame, master: Optional[pd.DataFrame]) -> pd.DataFrame
                     "markdown_risk_usd", "exposure_usd"]:
             m[col] = np.nan
         return m
-    m = m.merge(master, on="sku", how="left")
+    fields = MASTER_COLUMNS + (["lead_time_weeks"] if "lead_time_weeks" in master else [])
+    m = m.merge(master[fields], on="sku", how="left", validate="one_to_one")
     margin = m.unit_price_usd - m.unit_cost_usd
     over_units = (m.clean_f - m.clean_a).clip(lower=0)    # baseline built too much
     under_units = (m.clean_a - m.clean_f).clip(lower=0)   # baseline too low: next weeks at risk
