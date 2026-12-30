@@ -486,8 +486,14 @@ def summarize_checks(checks: dict, n_flagged: int) -> dict:
 
 # ---------------------------------------------------------------- 6. outputs
 def write_excel(m: pd.DataFrame, review: pd.DataFrame, path: Path) -> None:
-    """Workbook whose formulas recompute raw and adjusted WAPE and bias from the raw weeks."""
-    with pd.ExcelWriter(path, engine="openpyxl") as xw:
+    """Workbook whose formulas recompute raw and adjusted WAPE and bias from the raw weeks.
+
+    Built in memory and written in one go: storage such as Databricks volumes does not allow the seeks a
+    zip writer makes."""
+    import io
+
+    buffer = io.BytesIO()
+    with pd.ExcelWriter(buffer, engine="openpyxl") as xw:
         weekly = review[["sku", "week_ending", "forecast_units", "actual_units", "on_hand_units",
                          "promo_flag", "clean"]].rename(columns={"clean": "clean_week"})
         weekly.to_excel(xw, sheet_name="weekly", index=False)
@@ -508,6 +514,7 @@ def write_excel(m: pd.DataFrame, review: pd.DataFrame, path: Path) -> None:
         widths = (12, 34, 10, 10, 9, 9, 10, 9, 34, 9, 14, 14, 12, 12, 12, 12, 12, 14, 18)
         for idx, w in enumerate(widths):
             ws.column_dimensions[chr(65 + idx)].width = w
+    path.write_bytes(buffer.getvalue())
 
 
 def sparkline(values_f, values_a, w=220, h=44) -> str:
